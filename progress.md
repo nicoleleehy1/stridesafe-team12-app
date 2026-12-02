@@ -24,6 +24,7 @@ Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 - [x] Screens built from the frames: 01 Your usual walk, 02 Sound permission, 03/05 Walking + turn card ("POWELL STREET · Right in 0.6 mi" from Valhalla maneuvers), 04 Detour suggestion, 06 Sound report, 07 Review report, 08 What did you notice?, 09 Still there? (auto-prompted within 45 m of an older report), 10 Walk activity, 15 Microphone is off, 19 Report posted (with undo), Nearby alerts page, arrival
 - [x] Report places named from OpenStreetMap reverse geocoding (cached, 1 request/s), with a route-based fallback
 - [x] Walk activity log (posted, route updated, sound dismissed, confirmations); AI calls and failure log are one tap away from it
+- [x] 2D map mode: "2D/3D" round button and Settings → Map view; flat building footprints, no tilt; choice is remembered
 
 ### Foundation
 - [x] React + Vite mobile web app scaffold, PWA manifest, Adaptive Map palette (`#20352b`, `#dafa63`, `#c3cdc4`, `#fafcf4`)

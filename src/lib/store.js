@@ -146,6 +146,7 @@ export const settingsStore = createStore('am_settings_v1', () => ({
   demoWalk: true,
   maxDetourPct: 20, // scoring plan: cap detours at 1.2× the direct walk
   listenPref: null, // null = not asked yet, 'on', 'off'
+  mapMode: '3d', // '3d' | '2d'
 }));
 
 // One-time move from the old 40% default to the plan's 1.2× cap.

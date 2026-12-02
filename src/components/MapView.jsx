@@ -66,6 +66,25 @@ function restyle(map) {
     },
     firstSymbol,
   );
+  // 2D mode: flat building footprints instead of extrusions.
+  map.addLayer(
+    {
+      id: 'am-buildings-flat',
+      type: 'fill',
+      source: 'openmaptiles',
+      'source-layer': 'building',
+      minzoom: 14,
+      layout: { visibility: 'none' },
+      paint: { 'fill-color': '#e6e6e6', 'fill-outline-color': '#bdbdbd' },
+    },
+    firstSymbol,
+  );
+}
+
+function applyMode(map, mode) {
+  const flat = mode === '2d';
+  map.setLayoutProperty('am-buildings-3d', 'visibility', flat ? 'none' : 'visible');
+  map.setLayoutProperty('am-buildings-flat', 'visibility', flat ? 'visible' : 'none');
 }
 
 function addRouteLayers(map) {
@@ -107,8 +126,11 @@ function travelBearing(a, b) {
 const WARN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.4v.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 export default function MapView({
-  start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, onMapPick, padBottom = 430,
+  start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, onMapPick, padBottom = 430, mode = '3d',
 }) {
+  const pitch = mode === '2d' ? 0 : 55;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const readyRef = useRef(false);
@@ -125,7 +147,7 @@ export default function MapView({
       style: STYLE_URL,
       center: [(start.coord[0] + end.coord[0]) / 2, (start.coord[1] + end.coord[1]) / 2],
       zoom: 15.4,
-      pitch: 55,
+      pitch: modeRef.current === '2d' ? 0 : 55,
       bearing: travelBearing(start.coord, end.coord),
       attributionControl: { compact: true },
     });
@@ -133,6 +155,7 @@ export default function MapView({
     map.on('click', (e) => onPickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
     map.on('load', () => {
       restyle(map);
+      applyMode(map, modeRef.current);
       addRouteLayers(map);
       readyRef.current = true;
       map.fire('am-ready');
@@ -253,7 +276,7 @@ export default function MapView({
     if (!map) return;
     const fit = () => {
       if (user && (recenterKey > 0 || follow)) {
-        map.easeTo({ center: user, zoom: 17, pitch: 55, bearing: travelBearing(start.coord, end.coord), duration: 700, padding: { top: 120, bottom: 260, left: 0, right: 0 } });
+        map.easeTo({ center: user, zoom: 17, pitch, bearing: travelBearing(start.coord, end.coord), duration: 700, padding: { top: 120, bottom: 260, left: 0, right: 0 } });
         return;
       }
       // Turn the map so the walk runs bottom -> top (direction of travel),
@@ -261,12 +284,24 @@ export default function MapView({
       const bearing = travelBearing(start.coord, end.coord);
       const pts = [...(activeCoords || []), ...(usualCoords || []), start.coord, end.coord];
       const cam = map.cameraForBounds(bboxOf(pts), { padding: { top: 90, bottom: padBottom, left: 90, right: 80 }, bearing });
-      if (cam) map.easeTo({ ...cam, zoom: Math.min(17, cam.zoom + 0.9), pitch: 55, bearing, duration: 700 });
+      if (cam) map.easeTo({ ...cam, zoom: Math.min(17, cam.zoom + (pitch ? 0.9 : 0.3)), pitch, bearing, duration: 700 });
     };
     if (readyRef.current) fit();
     else map.once('am-ready', fit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recenterKey, follow, activeCoords && activeCoords.length, usualCoords && usualCoords.length, start, end, padBottom]);
+  }, [recenterKey, follow, mode, activeCoords && activeCoords.length, usualCoords && usualCoords.length, start, end, padBottom]);
+
+  // Switch between the 3D and 2D map.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const go = () => {
+      applyMode(map, mode);
+      map.setMaxPitch(mode === '2d' ? 0 : 70);
+    };
+    if (readyRef.current) go();
+    else map.once('am-ready', go);
+  }, [mode]);
 
   return <div ref={containerRef} className="map" aria-label="Map" />;
 }

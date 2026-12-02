@@ -48,7 +48,7 @@ export function SideRail({ panel, onPanel, alertCount, low }) {
   );
 }
 
-export function RoundButtons({ onSettings, onListen, listening, onRecenter, onLog, high }) {
+export function RoundButtons({ onSettings, onListen, listening, onRecenter, onLog, high, mode, onToggleMode }) {
   return (
     <div className={`right-stack ${high ? 'high' : ''}`}>
       <button className="round-btn" onClick={onSettings} aria-label="Settings"><IconGear /></button>
@@ -57,6 +57,11 @@ export function RoundButtons({ onSettings, onListen, listening, onRecenter, onLo
         {listening && <span className="live-dot" />}
       </button>
       <button className="round-btn" onClick={onRecenter} aria-label="Recenter map"><IconLocate /></button>
+      {onToggleMode && (
+        <button className="round-btn mode-btn" onClick={onToggleMode} aria-label={mode === '2d' ? 'Switch to 3D map' : 'Switch to 2D map'}>
+          {mode === '2d' ? '3D' : '2D'}
+        </button>
+      )}
       {onLog && <button className="round-btn" onClick={onLog} aria-label="AI activity"><IconClipboard /></button>}
     </div>
   );

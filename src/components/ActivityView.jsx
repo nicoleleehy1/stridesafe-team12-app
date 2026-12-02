@@ -144,6 +144,14 @@ export function SettingsSheet({ onClose }) {
         <span className="body">Live city data<br /><span className="cap">Recent SFPD dispatched calls and open 311 street cases from DataSF count as reports.</span></span>
         <input className="toggle" type="checkbox" checked={s.cityData !== false} onChange={(e) => set('cityData', e.target.checked)} />
       </div>
+      <div className="setting-row">
+        <span className="body">Map view<br /><span className="cap">3D blocks or a flat 2D map (easier to read at a glance).</span></span>
+        <span className="seg" style={{ width: 120 }}>
+          {['2d', '3d'].map((m) => (
+            <button key={m} className={`chip sm ${(s.mapMode || '3d') === m ? 'on' : ''}`} onClick={() => set('mapMode', m)}>{m.toUpperCase()}</button>
+          ))}
+        </span>
+      </div>
       <div className="setting-row" style={{ display: 'block' }}>
         <span className="body">Longest detour I’ll take: +{s.maxDetourPct}%</span>
         <input className="range" type="range" min="10" max="100" step="5" value={s.maxDetourPct} onChange={(e) => set('maxDetourPct', Number(e.target.value))} />

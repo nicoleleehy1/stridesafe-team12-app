@@ -502,6 +502,7 @@ export default function App() {
         onSelectReport={(id) => setSheet({ type: 'confirm', id })}
         recenterKey={recenterKey}
         follow={walk.active}
+        mode={settings.mapMode || '3d'}
       />
       {content && dim && (
         <div
@@ -524,6 +525,8 @@ export default function App() {
           onSettings={() => setSheet({ type: 'settings' })}
           onListen={() => setSheet(listening ? { type: 'listening' } : settings.listenPref === null ? { type: 'permission' } : { type: 'listening' })}
           onRecenter={() => setRecenterKey((k) => k + 1)}
+          mode={settings.mapMode || '3d'}
+          onToggleMode={() => settingsStore.set((x) => ({ ...x, mapMode: x.mapMode === '2d' ? '3d' : '2d' }))}
         />
       )}
       {!online && <div className="banner">You’re offline, so this is your saved route. New reports will wait until you reconnect.</div>}

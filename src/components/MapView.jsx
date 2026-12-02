@@ -107,7 +107,7 @@ function travelBearing(a, b) {
 const WARN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.4v.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 export default function MapView({
-  start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow,
+  start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, onMapPick, padBottom = 430,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -115,6 +115,8 @@ export default function MapView({
   const markersRef = useRef({ reports: new Map(), fixed: [], user: null, routeLabel: null });
   const onSelectRef = useRef(onSelectReport);
   onSelectRef.current = onSelectReport;
+  const onPickRef = useRef(onMapPick);
+  onPickRef.current = onMapPick;
 
   // Create the map once.
   useEffect(() => {
@@ -128,6 +130,7 @@ export default function MapView({
       attributionControl: { compact: true },
     });
     mapRef.current = map;
+    map.on('click', (e) => onPickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
     map.on('load', () => {
       restyle(map);
       addRouteLayers(map);
@@ -148,7 +151,24 @@ export default function MapView({
       markersRef.current.routeLabel = null;
       map.remove();
     };
+    // Created once; start/end changes move the pins below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Start / destination pins follow a new destination.
+  useEffect(() => {
+    const [startPin, endPin] = markersRef.current.fixed;
+    startPin?.setLngLat(start.coord);
+    if (endPin) {
+      endPin.setLngLat(end.coord);
+      endPin.getElement().style.visibility = end.hidden ? 'hidden' : 'visible';
+    }
   }, [start, end]);
+
+  // Crosshair while choosing a destination on the map.
+  useEffect(() => {
+    containerRef.current?.classList.toggle('picking', Boolean(onMapPick));
+  }, [onMapPick]);
 
   // Route + zone layers and the "Safer route" label.
   useEffect(() => {
@@ -206,8 +226,9 @@ export default function MapView({
       node.innerHTML = `${showLabel ? `<span class="pin-label">${r.id === selectedId ? info.label : 'Reported danger'}</span>` : ''}<span class="report-dot">${WARN_SVG}</span>`;
       node.classList.toggle('selected', r.id === selectedId);
       node.classList.toggle('urgent', r.severity >= 3);
+      node.classList.toggle('official', Boolean(r.official));
       node.classList.toggle('far', r.distanceM != null && r.distanceM > 150);
-      node.setAttribute('aria-label', `${info.label} report`);
+      node.setAttribute('aria-label', `${info.label} ${r.official ? 'city data' : 'report'}`);
       node.setAttribute('role', 'button');
     }
   }, [reports, selectedId, labelIds]);
@@ -239,13 +260,13 @@ export default function MapView({
       // which fits a tall phone screen much better than north-up.
       const bearing = travelBearing(start.coord, end.coord);
       const pts = [...(activeCoords || []), ...(usualCoords || []), start.coord, end.coord];
-      const cam = map.cameraForBounds(bboxOf(pts), { padding: { top: 90, bottom: 430, left: 90, right: 80 }, bearing });
+      const cam = map.cameraForBounds(bboxOf(pts), { padding: { top: 90, bottom: padBottom, left: 90, right: 80 }, bearing });
       if (cam) map.easeTo({ ...cam, zoom: Math.min(17, cam.zoom + 0.9), pitch: 55, bearing, duration: 700 });
     };
     if (readyRef.current) fit();
     else map.once('am-ready', fit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recenterKey, follow, activeCoords && activeCoords.length, usualCoords && usualCoords.length]);
+  }, [recenterKey, follow, activeCoords && activeCoords.length, usualCoords && usualCoords.length, start, end, padBottom]);
 
   return <div ref={containerRef} className="map" aria-label="Map" />;
 }

@@ -104,6 +104,18 @@ export function dismissReport(id) {
   reportStore.set((list) => list.map((r) => (r.id === id ? { ...r, dismissals: r.dismissals + 1, dismissedByMe: true } : r)));
 }
 
+export function removeReport(id) {
+  reportStore.set((list) => list.filter((r) => r.id !== id));
+}
+
+/* ---------------- walk activity (screen 10) ---------------- */
+
+export const eventStore = createStore('am_events_v1', () => []);
+
+export function logEvent(title, detail = '') {
+  eventStore.set((list) => [{ id: Date.now() + Math.random(), at: Date.now(), title, detail }, ...list].slice(0, 100));
+}
+
 /* ---------------- cost ledger ---------------- */
 
 export const ledgerStore = createStore('am_ledger_v1', () => []);
@@ -133,10 +145,12 @@ export const settingsStore = createStore('am_settings_v1', () => ({
   sensitivity: 0.5, // 0 = only very loud sounds, 1 = sensitive
   demoWalk: true,
   maxDetourPct: 40,
+  listenPref: null, // null = not asked yet, 'on', 'off'
 }));
 
 export function resetAll() {
   reportStore.reset();
   ledgerStore.reset();
   failureStore.reset();
+  eventStore.reset();
 }

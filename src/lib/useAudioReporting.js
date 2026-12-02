@@ -59,7 +59,7 @@ export function useAudioReporting({ getCoord, onDraft, onNotice }) {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('This browser has no microphone access. Use HTTPS (or localhost) on a recent browser.');
-      return;
+      return false;
     }
     const m = new AudioMonitor({
       sensitivity,
@@ -76,9 +76,11 @@ export function useAudioReporting({ getCoord, onDraft, onNotice }) {
     monitorRef.current = m;
     try {
       await m.start();
+      return true;
     } catch (err) {
-      setError(err.name === 'NotAllowedError' ? 'Microphone permission was denied. You can still report by photo or manually.' : err.message);
-      logFailure({ callType: 'Audio capture', whatWasWrong: `Mic unavailable: ${err.message}`, howUiHandled: 'Explained the problem and kept photo and manual reporting available.' });
+      setError(err.name === 'NotAllowedError' ? 'Microphone permission was denied. Your walk and photo reports still work.' : err.message);
+      logFailure({ callType: 'Audio capture', whatWasWrong: `Mic unavailable: ${err.message}`, howUiHandled: 'Showed "Sound detection is off"; photo and manual reporting stay available.' });
+      return false;
     }
   }, [analyze, sensitivity]);
 

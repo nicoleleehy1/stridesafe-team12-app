@@ -1,8 +1,19 @@
 # Progress
 
-Last updated: 2026-12-02 (Frame 3 restyle)
+Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 
 ## Done
+
+### Destination search, route comparison and live city data (2026-12-02)
+- [x] Figma 11 · Find a destination: search bar (back / clear), Places results from Photon (OpenStreetMap search-as-you-type, no key, limited to SF), Recent destinations on the device, Choose on map (tap to drop a pin, named by reverse geocoding), Cancel
+- [x] Figma 12 · Compare routes: up to three walking routes (Valhalla alternates, plus a route around strong hazard zones on the fastest one), each with time, distance, "Via" street and reports on route; the default pick is the one with fewer reports within the max detour; Start walk / Change destination; recenter button
+- [x] The chosen destination and route become the walk (persisted); the search pill opens the search, and the usual demo commute stays one tap away under Recent
+- [x] `api/datasf.js`: live DataSF data turned into official reports, cached 2 min, optional `DATASF_APP_TOKEN`
+  - SFPD dispatched calls, real-time (`gnap-fj3t`), last 3 h: weapons, assault, robbery, fights, threats, noise
+  - Open 311 cases (`vw6y-z8j6`), last 7 days: streetlights, blocked sidewalks, sidewalk/street defects, noise
+  - Call types that describe a person (suspicious person, homeless complaint, sit/lie, mentally disturbed) and domestic calls are excluded on purpose
+- [x] Official reports merge into the report store (refreshed every 5 min, walkers' own votes kept), count in the score gate like one unconfirmed report each, show as smaller outlined pins within 150 m of the route, and say "SFPD dispatched call · DataSF" on the report sheet. Settings has a "Live city data" toggle.
+- [x] DataSF failures go to the failure log; routing then uses community reports only
 
 ### UI restyle to Figma "Walking safety · Frame 3 style" (2026-12-02)
 - [x] Design tokens from the Figma variables: accent `#ffb21a`, ink `#1a1814`, muted `#5b5b5b`, bg `#f0f0f0`, border `#cecece`, Inter
@@ -48,11 +59,14 @@ Last updated: 2026-12-02 (Frame 3 restyle)
 - [x] Failure path keeps the photo and offers "Describe it myself"; a "no hazard" result is flagged for the user
 
 ## Verified
-- `npm run build` passes; `npm test` passes 13/13
+- `npm run build` passes; `npm test` passes 22/22
+- Destination flow checked in the browser at 393×852: search "Zuni Cafe" → compare (Van Ness vs Franklin, live report counts) → pick Franklin → Start walk turns onto Franklin St; reload keeps the destination; Choose on map names the tapped address
+- `/api/datasf` returns live SFPD calls and 311 cases for the demo area
 - Frame 3 screens checked in the browser at 393×852: usual walk, detour suggestion, take detour, sound permission, walking + turn card, report chooser, what did you notice, review, report posted, nearby alerts
 - In the browser at 402×874: map renders, seeded reports trigger the "Safer route available" card (fallback path without a key), accepting switches the route, demo walk progresses, a manual report posts and triggers a recheck
 - API endpoints respond correctly locally, including a clean `nokey` error
 
 ## Not verified yet
+- The research PDF "SF Safety Data Scoring Plan Citizen Comparison" hasn't been read yet. The DataSF types and weights above are a first pass to revisit against it.
 - **Live model calls.** No OpenRouter key is configured on this machine yet. Add `OPENROUTER_API_KEY` to `.env.local` and try a photo, an audio clip, and a fresh page load (merger).
 - On-device testing (iOS Safari mic and camera permissions, earbud mic levels)

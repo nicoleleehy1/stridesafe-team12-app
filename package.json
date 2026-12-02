@@ -1,0 +1,25 @@
+{
+  "name": "adaptive-map",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Adaptive Map: safety-aware walking navigation for night-shift workers (CS 160 Fall 2026, team 12)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.20.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
+  }
+}

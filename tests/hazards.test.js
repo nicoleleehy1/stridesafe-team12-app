@@ -71,3 +71,30 @@ test('parseJson tolerates code fences', () => {
   assert.deepEqual(parseJson('```json\n{"a":1}\n```'), { a: 1 });
   assert.equal(parseJson('nope'), null);
 });
+
+import { simplifyManeuvers } from '../src/lib/routing.js';
+import { fmtDistance, nextManeuver } from '../src/lib/format.js';
+
+test('simplifyManeuvers keeps named-street turns and arrival only', () => {
+  const out = simplifyManeuvers([
+    { type: 1, street_names: ['Van Ness Avenue'], begin_shape_index: 0, instruction: 'Walk south' },
+    { type: 15, street_names: ["O'Farrell Street"], begin_shape_index: 3, instruction: 'Turn left' },
+    { type: 10, street_names: ['walkway'], begin_shape_index: 5, instruction: 'Turn right onto the walkway' },
+    { type: 10, street_names: ['Powell Street'], begin_shape_index: 8, instruction: 'Turn right' },
+    { type: 4, street_names: [], begin_shape_index: 9, instruction: 'Arrive' },
+  ]);
+  assert.deepEqual(out.map((m) => [m.street, m.turn]), [['Van Ness Avenue', 'straight'], ["O'Farrell Street", 'left'], ['Powell Street', 'right'], ['', 'arrive']]);
+});
+
+test('nextManeuver finds the upcoming turn', () => {
+  const coords = [[-122.42, 37.785], [-122.419, 37.785], [-122.418, 37.785], [-122.417, 37.785]];
+  const route = { coords, maneuvers: [{ beginIdx: 0, street: 'A', turn: 'straight' }, { beginIdx: 2, street: 'B', turn: 'right' }, { beginIdx: 3, street: '', turn: 'arrive' }] };
+  const m = nextManeuver(route, 10);
+  assert.equal(m.street, 'B');
+  assert.ok(m.inM > 150 && m.inM < 180, `got ${m.inM}`);
+});
+
+test('fmtDistance uses feet then miles', () => {
+  assert.equal(fmtDistance(76), '250 ft');
+  assert.equal(fmtDistance(1609), '1.0 mi');
+});

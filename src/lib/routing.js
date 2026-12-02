@@ -6,16 +6,7 @@ const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route';
 
 export class RoutingError extends Error {}
 
-export async function getWalkingRoute(from, to, avoidZones = [], { timeoutMs = 10000 } = {}) {
-  const body = {
-    locations: [
-      { lon: from[0], lat: from[1] },
-      { lon: to[0], lat: to[1] },
-    ],
-    costing: 'pedestrian',
-    directions_options: { units: 'kilometers' },
-    exclude_polygons: avoidZones.map((z) => circlePolygon([z.center.lng, z.center.lat], Math.max(70, z.radiusM), 12)),
-  };
+async function valhalla(body, timeoutMs) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -27,24 +18,79 @@ export async function getWalkingRoute(from, to, avoidZones = [], { timeoutMs = 1
     });
     const data = await res.json();
     if (!res.ok || !data.trip) throw new RoutingError(data?.error || `Routing failed (${res.status})`);
-    const leg = data.trip.legs[0];
-    const streets = [];
-    for (const m of leg.maneuvers || []) {
-      for (const s of namedStreets(m.street_names)) if (!streets.includes(s)) streets.push(s);
-    }
-    return {
-      coords: decodePolyline(leg.shape),
-      durationMin: Math.max(1, Math.round(data.trip.summary.time / 60)),
-      distanceM: Math.round(data.trip.summary.length * 1000),
-      streets: streets.slice(0, 4),
-      maneuvers: simplifyManeuvers(leg.maneuvers || []),
-    };
+    return data;
   } catch (err) {
     if (err instanceof RoutingError) throw err;
     throw new RoutingError(err.name === 'AbortError' ? 'Routing timed out' : err.message);
   } finally {
     clearTimeout(timer);
   }
+}
+
+export function parseTrip(trip) {
+  const leg = trip.legs[0];
+  const streets = [];
+  for (const m of leg.maneuvers || []) {
+    for (const s of namedStreets(m.street_names)) if (!streets.includes(s)) streets.push(s);
+  }
+  return {
+    coords: decodePolyline(leg.shape),
+    durationMin: Math.max(1, Math.round(trip.summary.time / 60)),
+    distanceM: Math.round(trip.summary.length * 1000),
+    streets: streets.slice(0, 4),
+    allStreets: streets,
+    maneuvers: simplifyManeuvers(leg.maneuvers || []),
+  };
+}
+
+const locations = (from, to) => [
+  { lon: from[0], lat: from[1] },
+  { lon: to[0], lat: to[1] },
+];
+
+export async function getWalkingRoute(from, to, avoidZones = [], { timeoutMs = 10000 } = {}) {
+  const data = await valhalla({
+    locations: locations(from, to),
+    costing: 'pedestrian',
+    directions_options: { units: 'kilometers' },
+    exclude_polygons: avoidZones.map((z) => circlePolygon([z.center.lng, z.center.lat], Math.max(70, z.radiusM), 12)),
+  }, timeoutMs);
+  return parseTrip(data.trip);
+}
+
+// Up to three distinct walking routes for Figma 12 · Compare routes.
+export async function getRouteOptions(from, to, { timeoutMs = 12000 } = {}) {
+  const data = await valhalla({
+    locations: locations(from, to),
+    costing: 'pedestrian',
+    directions_options: { units: 'kilometers' },
+    alternates: 2,
+  }, timeoutMs);
+  const all = [data.trip, ...(data.alternates || []).map((a) => a.trip)].filter(Boolean).map(parseTrip);
+  const out = [];
+  for (const r of all) if (!out.some((o) => sameRoute(o, r))) out.push(r);
+  return out;
+}
+
+// The street that sets a route apart from the others ("Via Russell St").
+// Falls back to the street the route spends longest on.
+export function viaStreet(route, others = []) {
+  const own = route.allStreets || route.streets;
+  const taken = new Set(others.flatMap((o) => o.allStreets || o.streets));
+  const unique = own.find((s) => !taken.has(s));
+  if (unique) return unique;
+  let best = null;
+  let bestLen = -1;
+  const ms = route.maneuvers || [];
+  for (let i = 0; i < ms.length; i++) {
+    if (!ms[i].street) continue;
+    const len = (ms[i + 1]?.beginIdx ?? route.coords.length) - ms[i].beginIdx;
+    if (len > bestLen) {
+      bestLen = len;
+      best = ms[i].street;
+    }
+  }
+  return best || own[0] || null;
 }
 
 const GENERIC = /^(the )?(walkway|crosswalk|sidewalk|footway|steps|path|service road)$/i;

@@ -52,3 +52,8 @@ export function streetNear(route, coord) {
   if (!street) return null;
   return best < 60 ? street : `near ${street}`;
 }
+
+// "O'Farrell Street" -> "O'Farrell St", as the designs write street names.
+export function shortStreet(s = '') {
+  return s.replace(/\bStreet\b/, 'St').replace(/\bAvenue\b/, 'Ave').replace(/\bBoulevard\b/, 'Blvd').replace(/\bDrive\b/, 'Dr');
+}

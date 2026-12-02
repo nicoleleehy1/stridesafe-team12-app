@@ -10,7 +10,9 @@ Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, *
 - [x] Restyle to Figma "Walking safety · Frame 3 style"
 - [x] 11 Find a destination, 12 Compare routes
 - [x] Live DataSF reports (SFPD dispatched calls, open 311 cases) in routing
-- [ ] Revisit DataSF data types and weights against the "SF Safety Data Scoring Plan Citizen Comparison" PDF
+- [x] DataSF data types and route score from the "SF Safety Data, Scoring Plan" PDF
+- [ ] Scoring plan terms still missing: quiet_s (OSM opening_hours, BART hourly exits, street class), OSM lit=yes/no for dark_s, segment join via cnn in PostGIS
+- [ ] Test the score on routes in the Mission, Tenderloin and Sunset and confirm it avoids conditions, not whole areas (for the report)
 - [ ] Remaining Frame 3 screens: 13 Edit your commute (with weekday chips), 14 Location is off, 16 Report saved offline, 17 Location uncertain, 18 Off route
 - [ ] Optional "Send to Berkeley/SF 311" toggle on Review report (design 07)
 

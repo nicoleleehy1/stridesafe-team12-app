@@ -4,23 +4,27 @@ import * as maplibregl from 'maplibre-gl';
 // Vite bundles it, so point it at the emitted worker asset explicitly.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { categoryInfo } from '../data/categories.js';
-import { bboxOf, circlePolygon } from '../lib/geo.js';
+import { bboxOf, circlePolygon, pointAlong, lineLength } from '../lib/geo.js';
 
 maplibregl.setWorkerUrl(workerUrl);
 
-// OpenFreeMap: free OSM vector tiles, no API key. Restyled to the Adaptive
-// Map palette (sage buildings, light streets, lime route) after load.
+// OpenFreeMap: free OSM vector tiles, no API key. Restyled after load to the
+// Figma "Frame 3" map: grey ground, light streets, pale extruded blocks,
+// amber safer route, grey usual route.
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
 const PALETTE = {
-  bg: '#e6e9e3',
-  park: '#d3ddd2',
-  water: '#cbd6d4',
-  road: '#fafcf4',
-  roadCasing: '#d4dad2',
-  building: '#c3cdc4',
-  route: '#dafa63',
-  dark: '#20352b',
+  ground: '#d4d4d4', // between merged/map #cecece and raised
+  park: '#c9c9c9',
+  water: '#bdbdbd',
+  road: '#f0f0f0', // road
+  roadCasing: '#c4c4c4',
+  building: '#e9e9e9', // raised / white blocks
+  label: '#5b5b5b',
+  route: '#ffb21a', // merged/accent
+  routeEdge: '#b97c06',
+  usual: '#9b9b9b',
+  ink: '#1a1814',
 };
 
 const empty = { type: 'FeatureCollection', features: [] };
@@ -30,12 +34,16 @@ function restyle(map) {
   for (const layer of map.getStyle().layers) {
     const sl = layer['source-layer'];
     try {
-      if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', PALETTE.bg);
+      if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', PALETTE.ground);
       else if (sl === 'water' && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', PALETTE.water);
-      else if ((sl === 'park' || sl === 'landcover' || sl === 'landuse') && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', PALETTE.park);
+      else if (['park', 'landcover', 'landuse'].includes(sl) && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', PALETTE.park);
       else if (sl === 'transportation' && layer.type === 'line') {
         map.setPaintProperty(layer.id, 'line-color', /casing/.test(layer.id) ? PALETTE.roadCasing : PALETTE.road);
       } else if (sl === 'building') map.setLayoutProperty(layer.id, 'visibility', 'none');
+      else if (layer.type === 'symbol') {
+        if (sl === 'poi' || sl === 'aerodrome_label' || /shield/.test(layer.id)) map.setLayoutProperty(layer.id, 'visibility', 'none');
+        else map.setPaintProperty(layer.id, 'text-color', PALETTE.label);
+      }
     } catch {
       /* some layers use expressions we don't override */
     }
@@ -52,7 +60,8 @@ function restyle(map) {
         'fill-extrusion-color': PALETTE.building,
         'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 10],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.85,
+        'fill-extrusion-opacity': 0.92,
+        'fill-extrusion-vertical-gradient': true,
       },
     },
     firstSymbol,
@@ -63,25 +72,21 @@ function addRouteLayers(map) {
   map.addSource('zones', { type: 'geojson', data: empty });
   map.addSource('usual', { type: 'geojson', data: empty });
   map.addSource('active', { type: 'geojson', data: empty });
-  map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.18 } });
-  map.addLayer({
-    id: 'zones-line', type: 'line', source: 'zones',
-    paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-dasharray': [2, 2] },
-  });
+  map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': '#3d3a35', 'fill-opacity': 0.1 } });
   map.addLayer({
     id: 'usual-line', type: 'line', source: 'usual',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': PALETTE.dark, 'line-width': 4, 'line-dasharray': [1.2, 1.4], 'line-opacity': 0.85 },
+    paint: { 'line-color': PALETTE.usual, 'line-width': 5 },
   });
   map.addLayer({
-    id: 'active-casing', type: 'line', source: 'active',
+    id: 'active-edge', type: 'line', source: 'active',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': PALETTE.dark, 'line-width': 9 },
+    paint: { 'line-color': PALETTE.routeEdge, 'line-width': 8 },
   });
   map.addLayer({
     id: 'active-line', type: 'line', source: 'active',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': PALETTE.route, 'line-width': 5.5 },
+    paint: { 'line-color': PALETTE.route, 'line-width': 6 },
   });
 }
 
@@ -92,11 +97,22 @@ function el(className, html) {
   return d;
 }
 
-export default function MapView({ start, end, activeCoords, usualCoords, zones, reports, user, selectedId, onSelectReport, recenterKey }) {
+function travelBearing(a, b) {
+  const toR = (d) => (d * Math.PI) / 180;
+  const y = Math.sin(toR(b[0] - a[0])) * Math.cos(toR(b[1]));
+  const x = Math.cos(toR(a[1])) * Math.sin(toR(b[1])) - Math.sin(toR(a[1])) * Math.cos(toR(b[1])) * Math.cos(toR(b[0] - a[0]));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+const WARN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.4v.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+export default function MapView({
+  start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow,
+}) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const readyRef = useRef(false);
-  const markersRef = useRef({ reports: new Map(), fixed: [] , user: null });
+  const markersRef = useRef({ reports: new Map(), fixed: [], user: null, routeLabel: null });
   const onSelectRef = useRef(onSelectReport);
   onSelectRef.current = onSelectReport;
 
@@ -107,8 +123,8 @@ export default function MapView({ start, end, activeCoords, usualCoords, zones, 
       style: STYLE_URL,
       center: [(start.coord[0] + end.coord[0]) / 2, (start.coord[1] + end.coord[1]) / 2],
       zoom: 15.4,
-      pitch: 52,
-      bearing: -18,
+      pitch: 55,
+      bearing: travelBearing(start.coord, end.coord),
       attributionControl: { compact: true },
     });
     mapRef.current = map;
@@ -119,23 +135,22 @@ export default function MapView({ start, end, activeCoords, usualCoords, zones, 
       map.fire('am-ready');
     });
 
-    const fixed = [
-      new maplibregl.Marker({ element: el('pin pin-start', `<span class="pin-dot"></span><span class="pin-label">${start.label}</span>`), anchor: 'left', offset: [-11, 0] })
+    markersRef.current.fixed = [
+      new maplibregl.Marker({ element: el('pin-start', '<span class="head"></span><span class="stick"></span>'), anchor: 'bottom' })
         .setLngLat(start.coord).addTo(map),
-      new maplibregl.Marker({ element: el('pin pin-end', `<span class="pin-dot"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="6" y="4" width="12" height="13" rx="3" fill="none" stroke="#dafa63" stroke-width="2"/><path d="M8 20l2-3M16 20l-2-3M6 11h12" stroke="#dafa63" stroke-width="2"/></svg></span><span class="pin-label">${end.label}</span>`), anchor: 'left', offset: [-13, 0] })
-        .setLngLat(end.coord).addTo(map),
+      new maplibregl.Marker({ element: el('pin-end') }).setLngLat(end.coord).addTo(map),
     ];
-    markersRef.current.fixed = fixed;
     if (import.meta.env.DEV) window.__amMap = map;
     return () => {
       readyRef.current = false;
       markersRef.current.reports.clear();
       markersRef.current.user = null;
+      markersRef.current.routeLabel = null;
       map.remove();
     };
   }, [start, end]);
 
-  // Keep data layers in sync.
+  // Route + zone layers and the "Safer route" label.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -144,18 +159,25 @@ export default function MapView({ start, end, activeCoords, usualCoords, zones, 
       map.getSource('usual')?.setData(usualCoords?.length ? line(usualCoords) : empty);
       map.getSource('zones')?.setData({
         type: 'FeatureCollection',
-        features: (zones || []).map((z) => ({
+        features: (zones || []).filter((z) => z.avoided).map((z) => ({
           type: 'Feature',
           geometry: { type: 'Polygon', coordinates: [circlePolygon([z.center.lng, z.center.lat], z.radiusM, 32)] },
-          properties: { color: z.avoided ? '#e0663d' : '#e8a23a' },
+          properties: {},
         })),
       });
+      markersRef.current.routeLabel?.remove();
+      markersRef.current.routeLabel = null;
+      if (routeLabel && activeCoords?.length > 1) {
+        const at = pointAlong(activeCoords, lineLength(activeCoords) * 0.55);
+        markersRef.current.routeLabel = new maplibregl.Marker({ element: el('route-label', routeLabel), anchor: 'right', offset: [-10, 0] })
+          .setLngLat(at).addTo(map);
+      }
     };
     if (readyRef.current) apply();
     else map.once('am-ready', apply);
-  }, [activeCoords, usualCoords, zones]);
+  }, [activeCoords, usualCoords, zones, routeLabel]);
 
-  // Report markers.
+  // Report markers ("Reported danger" style).
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -176,19 +198,21 @@ export default function MapView({ start, end, activeCoords, usualCoords, zones, 
           e.stopPropagation();
           onSelectRef.current?.(r.id);
         });
-        m = new maplibregl.Marker({ element: node, anchor: 'bottom' }).setLngLat(r.coord).addTo(map);
+        m = new maplibregl.Marker({ element: node }).setLngLat(r.coord).addTo(map);
         existing.set(r.id, m);
       }
       const node = m.getElement();
-      node.innerHTML = `<span class="report-pin-body" style="--c:${info.color}"><span>${info.icon}</span></span>`;
+      const showLabel = labelIds?.has(r.id) || r.id === selectedId;
+      node.innerHTML = `${showLabel ? `<span class="pin-label">${r.id === selectedId ? info.label : 'Reported danger'}</span>` : ''}<span class="report-dot">${WARN_SVG}</span>`;
       node.classList.toggle('selected', r.id === selectedId);
-      node.classList.toggle('stale', r.distanceM != null && r.distanceM > 150);
+      node.classList.toggle('urgent', r.severity >= 3);
+      node.classList.toggle('far', r.distanceM != null && r.distanceM > 150);
       node.setAttribute('aria-label', `${info.label} report`);
       node.setAttribute('role', 'button');
     }
-  }, [reports, selectedId]);
+  }, [reports, selectedId, labelIds]);
 
-  // User dot.
+  // User dot, followed by the camera while walking.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -197,29 +221,31 @@ export default function MapView({ start, end, activeCoords, usualCoords, zones, 
       markersRef.current.user = null;
       return;
     }
-    if (!markersRef.current.user) {
-      markersRef.current.user = new maplibregl.Marker({ element: el('user-dot') }).setLngLat(user).addTo(map);
-    } else markersRef.current.user.setLngLat(user);
-  }, [user]);
+    if (!markersRef.current.user) markersRef.current.user = new maplibregl.Marker({ element: el('user-dot') }).setLngLat(user).addTo(map);
+    else markersRef.current.user.setLngLat(user);
+    if (follow && readyRef.current) map.easeTo({ center: user, duration: 900, padding: { top: 120, bottom: 260, left: 0, right: 0 } });
+  }, [user, follow]);
 
-  // Fit to route / recenter.
+  // Frame the walk / recenter.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const fit = () => {
-      if (user && recenterKey > 0) {
-        map.easeTo({ center: user, zoom: 17, duration: 700 });
+      if (user && (recenterKey > 0 || follow)) {
+        map.easeTo({ center: user, zoom: 17, pitch: 55, bearing: travelBearing(start.coord, end.coord), duration: 700, padding: { top: 120, bottom: 260, left: 0, right: 0 } });
         return;
       }
+      // Turn the map so the walk runs bottom -> top (direction of travel),
+      // which fits a tall phone screen much better than north-up.
+      const bearing = travelBearing(start.coord, end.coord);
       const pts = [...(activeCoords || []), ...(usualCoords || []), start.coord, end.coord];
-      // Frame the whole walk, then tilt into the 3D view from the drafts.
-      const cam = map.cameraForBounds(bboxOf(pts), { padding: { top: 150, bottom: 230, left: 40, right: 40 }, bearing: -12 });
-      if (cam) map.easeTo({ ...cam, zoom: Math.min(16.5, cam.zoom + 0.35), pitch: 50, bearing: -12, duration: 700 });
+      const cam = map.cameraForBounds(bboxOf(pts), { padding: { top: 90, bottom: 430, left: 90, right: 80 }, bearing });
+      if (cam) map.easeTo({ ...cam, zoom: Math.min(17, cam.zoom + 0.9), pitch: 55, bearing, duration: 700 });
     };
     if (readyRef.current) fit();
     else map.once('am-ready', fit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recenterKey, activeCoords && activeCoords.length, usualCoords && usualCoords.length]);
+  }, [recenterKey, follow, activeCoords && activeCoords.length, usualCoords && usualCoords.length]);
 
   return <div ref={containerRef} className="map" aria-label="Map" />;
 }

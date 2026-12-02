@@ -3,7 +3,7 @@
   "short_name": "Adaptive Map",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafcf4",
-  "theme_color": "#20352b",
+  "background_color": "#f0f0f0",
+  "theme_color": "#ffb21a",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

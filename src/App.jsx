@@ -6,11 +6,15 @@ import {
   PostedSheet, ReportChooser, ReviewSheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
 } from './components/Sheets.jsx';
 import { ActivitySheet, NearbyPage, SettingsSheet } from './components/ActivityView.jsx';
+import { CompareRoutesSheet, DestinationQuery, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
 import { DEMO_COMMUTE } from './data/seed.js';
 import { categoryInfo } from './data/categories.js';
 import { callApi } from './lib/api.js';
-import { ON_ROUTE_M } from './lib/hazards.js';
+import { NEAR_ROUTE_M, ON_ROUTE_M } from './lib/hazards.js';
 import { distanceToLine, haversine } from './lib/geo.js';
+import { rememberPlace, reversePlace, SF_BBOX } from './lib/geocode.js';
+import { useOfficialReports } from './lib/officialReports.js';
+import { defaultOption, useRouteOptions } from './lib/useRouteOptions.js';
 import { nextManeuver, streetNear } from './lib/format.js';
 import { resizeImage, speak } from './lib/media.js';
 import { placeName, usePlacesVersion } from './lib/places.js';
@@ -23,8 +27,15 @@ import { useWalk } from './lib/useWalk.js';
 
 const CONFIRM_PROMPT_M = 45;
 
+const inSF = ([lng, lat]) => lng > SF_BBOX[0] && lng < SF_BBOX[2] && lat > SF_BBOX[1] && lat < SF_BBOX[3];
+
+function savedCommute() {
+  const d = settingsStore.get().destination;
+  return d ? { id: `to-${d.coord.join(',')}`, name: `To ${d.label}`, start: d.start || DEMO_COMMUTE.start, end: { label: d.label, coord: d.coord } } : DEMO_COMMUTE;
+}
+
 export default function App() {
-  const commute = DEMO_COMMUTE;
+  const [commute, setCommute] = useState(savedCommute);
   const allReports = useStore(reportStore);
   useStore(ledgerStore);
   const settings = useStore(settingsStore);
@@ -39,6 +50,24 @@ export default function App() {
   const reports = useMemo(() => activeReports(allReports), [allReports, tick]);
 
   const route = useAdaptiveRoute(commute, reports);
+
+  /* ---------- Figma 11 / 12: find a destination, compare routes ---------- */
+  // find = null | { step: 'search' | 'pick' | 'compare', query, start, place, selected }
+  const [find, setFind] = useState(null);
+  const [pendingStart, setPendingStart] = useState(false);
+  const compare = useRouteOptions(find?.step === 'compare' ? find.start.coord : null, find?.step === 'compare' ? find.place.coord : null, reports);
+  const selectedOption = compare.options.find((o) => o.id === find?.selected) || null;
+  useEffect(() => {
+    if (find?.step === 'compare' && !find.selected && compare.options.length) {
+      setFind((f) => f && { ...f, selected: defaultOption(compare.options, settings.maxDetourPct) });
+    }
+  }, [find, compare.options, settings.maxDetourPct]);
+
+  // Live DataSF reports around the current walk and any destination being compared.
+  const official = useOfficialReports(
+    [route.usual?.coords, find?.place ? [find.start.coord, find.place.coord] : null],
+    { enabled: settings.cityData !== false },
+  );
   const walk = useWalk(route.active?.coords, { demo: settings.demoWalk });
 
   // sheet = an explicit screen the user opened; null shows the default for the mode.
@@ -112,6 +141,59 @@ export default function App() {
     else if (settings.listenPref === 'on' && !listening) audio.start();
     else setSheet(null);
   }
+  function openFind() {
+    setSheet(null);
+    setPanel('main');
+    setFind({ step: 'search', query: '', start: DEMO_COMMUTE.start, place: null, selected: null });
+    if (!settings.demoWalk && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          const coord = [p.coords.longitude, p.coords.latitude];
+          if (inSF(coord)) setFind((f) => f && { ...f, start: { label: 'Your location', coord } });
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+      );
+    }
+  }
+  function pickPlace(place) {
+    setFind((f) => f && { ...f, step: 'compare', place, selected: null });
+  }
+  async function pickOnMap(coord) {
+    if (!inSF(coord)) {
+      notify('Choose a spot in San Francisco. City data only covers SF.');
+      return;
+    }
+    setFind((f) => f && { ...f, step: 'compare', place: { id: 'pending', name: 'Dropped pin', where: '', coord }, selected: null });
+    const named = await reversePlace(coord, find?.start.coord);
+    setFind((f) => (f?.place?.coord === coord ? { ...f, place: named } : f));
+  }
+  function startFromCompare() {
+    const place = find.place;
+    const chosen = selectedOption || compare.options[0];
+    rememberPlace(place);
+    const isUsual = haversine(place.coord, DEMO_COMMUTE.end.coord) < 40 && find.start === DEMO_COMMUTE.start;
+    settingsStore.set((x) => ({ ...x, destination: isUsual ? null : { label: place.name, coord: place.coord, start: find.start } }));
+    setCommute({
+      id: isUsual ? DEMO_COMMUTE.id : `to-${place.coord.join(',')}`,
+      name: isUsual ? DEMO_COMMUTE.name : `To ${place.name}`,
+      start: find.start,
+      end: { label: place.name, coord: place.coord },
+      route: chosen?.route,
+    });
+    logEvent('Destination set', `${place.name}${chosen?.via ? ` · via ${chosen.via}` : ''}`);
+    setFind(null);
+    setPendingStart(true);
+  }
+  // Start once the chosen route is in place.
+  useEffect(() => {
+    if (pendingStart && route.usual && (!commute.route || route.usual === commute.route)) {
+      setPendingStart(false);
+      startWalk();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingStart, route.usual, commute]);
+
   function endWalk(reason = 'Walk ended') {
     walk.stop();
     audio.stop();
@@ -205,9 +287,17 @@ export default function App() {
     const ev = [...(route.decision?.evidence || [])].sort((a, b) => b.createdAt - a.createdAt);
     return new Set(ev.slice(0, 1).map((r) => r.id));
   }, [route.decision]);
+  // City data is dense (dozens of 311 cases per square mile), so the map and
+  // Nearby list only show official reports close to the routes on screen.
+  const lines = useMemo(
+    () => (find?.step === 'compare' ? compare.options.map((o) => o.route.coords) : [route.usual?.coords, route.alt?.coords]).filter(Boolean),
+    [find?.step, compare.options, route.usual, route.alt],
+  );
   const markerReports = useMemo(
-    () => reports.map((r) => (route.usual ? { ...r, distanceM: Math.round(distanceToLine(r.coord, route.usual.coords)) } : r)),
-    [reports, route.usual],
+    () => reports
+      .map((r) => (lines.length ? { ...r, distanceM: Math.round(Math.min(...lines.map((c) => distanceToLine(r.coord, c)))) } : r))
+      .filter((r) => !r.official || (r.distanceM != null && r.distanceM <= NEAR_ROUTE_M)),
+    [reports, lines],
   );
   const showingOffer = route.offerOpen && !sheet;
   const altPreview = showingOffer && route.decision?.outcome === 'reroute' ? route.alt?.coords : null;
@@ -237,7 +327,32 @@ export default function App() {
   let content = null;
   let dim = true;
   const s = sheet;
-  if (s?.type === 'permission') {
+  if (find?.step === 'search') {
+    content = (
+      <FindDestinationSheet
+        query={find.query}
+        near={find.start.coord}
+        usual={commute.id === DEMO_COMMUTE.id ? null : { id: 'usual', name: DEMO_COMMUTE.end.label, where: 'Usual walk', coord: DEMO_COMMUTE.end.coord }}
+        onPick={pickPlace}
+        onChooseOnMap={() => setFind((f) => ({ ...f, step: 'pick' }))}
+        onCancel={() => setFind(null)}
+      />
+    );
+  } else if (find?.step === 'pick') {
+    content = null;
+  } else if (find?.step === 'compare') {
+    content = (
+      <CompareRoutesSheet
+        place={find.place}
+        compare={{ ...compare, sourcesNote: officialNote(official) }}
+        selected={find.selected}
+        onSelect={(id) => setFind((f) => ({ ...f, selected: id }))}
+        onStart={startFromCompare}
+        onChange={() => setFind((f) => ({ ...f, step: 'search', place: null, selected: null }))}
+        onRecenter={() => setRecenterKey((k) => k + 1)}
+      />
+    );
+  } else if (s?.type === 'permission') {
     content = <ListenPermissionSheet onAllow={turnOnListening} onNotNow={() => { settingsStore.set((x) => ({ ...x, listenPref: 'off' })); setSheet(null); }} />;
   } else if (s?.type === 'micoff') {
     content = <MicOffSheet message={audio.error} onRetry={turnOnListening} onContinue={() => setSheet(null)} />;
@@ -329,21 +444,27 @@ export default function App() {
     content = null;
   } else {
     dim = false;
-    content = <UsualWalkSheet commute={commute} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} />;
+    content = <UsualWalkSheet commute={commute} usual={commute.id === DEMO_COMMUTE.id} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} />;
   }
 
-  const showNav = !walk.active && panel !== 'nearby' ? !content || !dim || ['chooser', 'activity', 'settings'].includes(s?.type) : panel === 'nearby';
+  const finding = Boolean(find);
+  const showNav = finding ? false : !walk.active && panel !== 'nearby' ? !content || !dim || ['chooser', 'activity', 'settings'].includes(s?.type) : panel === 'nearby';
+  const others = compare.options.filter((o) => o.id !== find?.selected);
+  const mapStart = find?.step === 'compare' ? find.start : commute.start;
+  const mapEnd = find?.step === 'compare' ? { label: find.place.name, coord: find.place.coord } : commute.end;
   const rail = <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />;
 
   return (
     <div className="app">
       <MapView
-        start={commute.start}
-        end={commute.end}
-        activeCoords={altPreview || route.active?.coords}
-        usualCoords={showUsual ? route.usual?.coords : null}
-        routeLabel={route.using === 'alt' || altPreview ? 'Safer route' : null}
-        zones={route.decision?.zones}
+        start={mapStart}
+        end={mapEnd}
+        activeCoords={find?.step === 'compare' ? selectedOption?.route.coords : altPreview || route.active?.coords}
+        usualCoords={find?.step === 'compare' ? others[0]?.route.coords : showUsual ? route.usual?.coords : null}
+        routeLabel={find?.step === 'compare' ? null : route.using === 'alt' || altPreview ? 'Safer route' : null}
+        zones={find ? null : route.decision?.zones}
+        onMapPick={find?.step === 'pick' ? pickOnMap : null}
+        padBottom={find?.step === 'compare' ? 540 : 430}
         reports={markerReports}
         labelIds={avoidedIds}
         user={walk.pos}
@@ -354,9 +475,13 @@ export default function App() {
       />
       {content && dim && <div className="map-dim" />}
 
-      {walk.active ? <TurnCard maneuver={maneuver} /> : panel !== 'nearby' && <SearchPill destination={commute.end.label} onClick={() => setSheet({ type: 'settings' })} />}
-      {panel !== 'nearby' && rail}
-      {panel !== 'nearby' && (
+      {find?.step === 'search' && (
+        <DestinationQuery value={find.query} onChange={(q) => setFind((f) => ({ ...f, query: q }))} onBack={() => setFind(null)} />
+      )}
+      {find?.step === 'pick' && <PickOnMapBar onCancel={() => setFind((f) => ({ ...f, step: 'search' }))} />}
+      {!finding && (walk.active ? <TurnCard maneuver={maneuver} /> : panel !== 'nearby' && <SearchPill destination={commute.end.label} usual={commute.id === DEMO_COMMUTE.id} onClick={openFind} />)}
+      {!finding && panel !== 'nearby' && rail}
+      {!finding && panel !== 'nearby' && (
         <RoundButtons
           high={false}
           listening={listening}
@@ -372,7 +497,7 @@ export default function App() {
         <NearbyPage reports={markerReports} placeOf={placeOf} onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }} rail={rail} />
       )}
 
-      <div className={`sheet-layer ${showNav && content ? 'above-nav' : ''}`}>{content}</div>
+      <div className={`sheet-layer ${showNav && content ? 'above-nav' : ''} ${find?.step === 'search' ? 'find-layer' : ''}`}>{content}</div>
       {toast && <div className="toast" role="status">{toast}</div>}
       {showNav && <BottomNav tab={tab} onTab={onTab} />}
 
@@ -389,4 +514,11 @@ export default function App() {
       />
     </div>
   );
+}
+
+function officialNote(official) {
+  if (official.state === 'error') return 'City data (DataSF) is unreachable right now: comparing community reports only.';
+  if (!official.fetchedAt) return 'Loading city data from DataSF…';
+  const mins = Math.round((Date.now() - official.fetchedAt) / 60000);
+  return `Includes live SFPD calls and open 311 cases from DataSF · updated ${mins < 1 ? 'just now' : `${mins} min ago`}`;
 }

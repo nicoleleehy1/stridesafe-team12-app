@@ -118,7 +118,7 @@ export function NearbyPage({ reports, placeOf, onSelect, rail }) {
           </button>
         );
       })}
-      <p className="page-foot">Community reports · seeded reports are demo data · not live emergency data</p>
+      <p className="page-foot">Community reports and DataSF city data · seeded reports are demo data · not live emergency data</p>
     </div>
   );
 }
@@ -137,11 +137,15 @@ export function SettingsSheet({ onClose }) {
         <span className="body">Demo walk<br /><span className="cap">Move along the route at 10× instead of using GPS.</span></span>
         <input className="toggle" type="checkbox" checked={s.demoWalk} onChange={(e) => set('demoWalk', e.target.checked)} />
       </div>
+      <div className="setting-row">
+        <span className="body">Live city data<br /><span className="cap">Recent SFPD dispatched calls and open 311 street cases from DataSF count as reports.</span></span>
+        <input className="toggle" type="checkbox" checked={s.cityData !== false} onChange={(e) => set('cityData', e.target.checked)} />
+      </div>
       <div className="setting-row" style={{ display: 'block' }}>
         <span className="body">Longest detour I’ll take: +{s.maxDetourPct}%</span>
         <input className="range" type="range" min="10" max="100" step="5" value={s.maxDetourPct} onChange={(e) => set('maxDetourPct', Number(e.target.value))} />
       </div>
-      <p className="cap" style={{ marginTop: 12 }}>The commute is a demo route (office near Van Ness → Powell St BART). Editing your own route is on the roadmap.</p>
+      <p className="cap" style={{ marginTop: 12 }}>The usual commute is a demo route (office near Van Ness → Powell St BART). Tap the search bar on the map to walk somewhere else.</p>
       <div className="actions">
         <Btn kind="secondary" onClick={() => { if (window.confirm('Reset demo reports, activity, AI cost ledger and failure log on this device?')) resetAll(); }}>Reset demo data</Btn>
       </div>

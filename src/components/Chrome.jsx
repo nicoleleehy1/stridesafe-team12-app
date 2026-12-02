@@ -6,11 +6,11 @@ import {
   IconAlert, IconClipboard, IconGear, IconLocate, IconMain, IconMap, IconMic, IconPin, IconProfile, IconReport, IconTurn,
 } from './Icons.jsx';
 
-export function SearchPill({ destination, onClick }) {
+export function SearchPill({ destination, usual = true, onClick }) {
   return (
-    <button className="top-card search-pill" onClick={onClick}>
+    <button className="top-card search-pill" onClick={onClick} aria-label={destination ? `Destination: ${destination}. Change destination` : 'Where to?'}>
       {destination ? destination : 'Where to?'}
-      {destination && <span>Usual walk</span>}
+      {destination && <span>{usual ? 'Usual walk' : 'Change'}</span>}
     </button>
   );
 }

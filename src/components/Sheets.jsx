@@ -12,10 +12,10 @@ export const LOW_CONFIDENCE = 0.6;
 const IMPACT = { 1: 'Minor impact on walking', 2: 'Moderate impact on walking', 3: 'Serious impact on walking' };
 
 /* 01 · Your usual walk */
-export function UsualWalkSheet({ commute, route, status, onStart, onEdit }) {
+export function UsualWalkSheet({ commute, usual = true, route, status, onStart, onEdit }) {
   return (
-    <Sheet label="Your usual walk">
-      <h2>Your usual walk</h2>
+    <Sheet label={usual ? 'Your usual walk' : 'Your walk'}>
+      <h2>{usual ? 'Your usual walk' : 'Your walk'}</h2>
       <p className="body">{commute.start.label}</p>
       <div className="gap-s" />
       <p className="body">{commute.end.label}</p>
@@ -23,7 +23,7 @@ export function UsualWalkSheet({ commute, route, status, onStart, onEdit }) {
         {route ? `${route.durationMin} min  ·  ${fmtDistance(route.distanceM)}` : 'Finding a route…'}
       </p>
       <p className="cap">
-        {status === 'evaluating' ? 'Checking reports along your route…' : 'Arrive ' + (route ? etaClock(route.durationMin) : '—') + ' if you leave now · demo commute'}
+        {status === 'evaluating' ? 'Checking reports along your route…' : 'Arrive ' + (route ? etaClock(route.durationMin) : '—') + ' if you leave now' + (usual ? ' · demo commute' : '')}
       </p>
       <div className="actions">
         <Btn onClick={onStart} disabled={!route}>Start walk</Btn>
@@ -330,7 +330,11 @@ export function ConfirmSheet({ report, place, prompt, onStill, onFixed, onSkip }
       <h2>{prompt ? question : report.title}</h2>
       <p className="body">{place}</p>
       <div className="gap-s" />
-      <p className="cap">{info.label} · reported {timeAgo(report.createdAt)} by {people} {people === 1 ? 'person' : 'people'}{report.seeded ? ' · demo data' : ''}</p>
+      <p className="cap">
+        {report.official
+          ? `${info.label} · ${report.dataset === 'gnap-fj3t' ? 'SFPD dispatched call' : 'SF 311 case'} ${timeAgo(report.createdAt)} · DataSF${report.confirmations ? ` · confirmed by ${report.confirmations}` : ''}`
+          : `${info.label} · reported ${timeAgo(report.createdAt)} by ${people} ${people === 1 ? 'person' : 'people'}${report.seeded ? ' · demo data' : ''}`}
+      </p>
       {report.photo && <img className="photo" src={report.photo} alt="Reported condition" />}
       {!prompt && report.description && <p className="body" style={{ marginTop: 10 }}>{report.description}</p>}
       {report.aiGenerated && <AiLabel confidence={report.confidence} model={report.model} />}

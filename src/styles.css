@@ -1,7 +1,7 @@
 /* Tokens from Figma "Walking safety · Frame 3 style" (merged/* variables). */
 :root {
   --accent: #ffb21a;          /* merged/accent · v2/sodium */
-  --accent-soft: #fff1cf;
+  --accent-soft: #ffedc2;     /* merged/accent-soft */
   --ink: #1a1814;             /* merged/ink */
   --ink-on-accent: #15120b;   /* merged/ink-on-accent */
   --muted: #5b5b5b;           /* merged/muted */
@@ -14,7 +14,7 @@
   --danger-tile: #fde8e4;
   --caution-tile: #fff4d6;
   --radius-sheet: 28px;
-  --radius-btn: 14px;
+  --radius-btn: 16px;        /* Merged/Button */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -87,6 +87,10 @@ h1, h2, h3, p { margin: 0; }
 .report-pin.selected .report-dot { background: var(--accent); color: var(--ink); border-color: var(--ink); }
 .report-pin .pin-label { background: #6b6862; color: #fff; }
 .report-pin.far { opacity: .55; }
+/* DataSF city data: smaller, outlined dot so community reports stay primary. */
+.report-pin.official .report-dot { width: 20px; height: 20px; background: var(--surface); color: #3d3a35; border: 1.5px solid #6b6b6b; }
+.report-pin.official .report-dot svg { width: 11px; height: 11px; }
+.report-pin.official.selected .report-dot { background: var(--accent); border-color: var(--ink); }
 .route-label { font-size: 11px; font-weight: 500; padding: 5px 9px; border-radius: 6px; background: var(--accent); color: var(--ink-on-accent); pointer-events: none; white-space: nowrap; }
 .user-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 8px rgba(255,178,26,.25); }
 
@@ -114,7 +118,7 @@ h1, h2, h3, p { margin: 0; }
 .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 26px; }
 .actions.row { flex-direction: row; align-items: center; }
 .actions.row > * { flex: 1; }
-.btn { height: 56px; border-radius: var(--radius-btn); font-size: 16px; font-weight: 400; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; }
+.btn { height: 56px; border-radius: var(--radius-btn); font-size: 17px; font-weight: 400; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; }
 .btn.primary { background: var(--accent); color: var(--ink-on-accent); border: none; }
 .btn.secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
 .btn.link { background: none; border: none; text-decoration: underline; text-underline-offset: 3px; height: 40px; }
@@ -146,9 +150,41 @@ textarea.field { resize: vertical; }
 .setting-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--raised); }
 .range { width: 100%; accent-color: var(--accent); }
 
-/* route options */
-.route-option { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; text-align: left; background: var(--surface); width: 100%; }
+/* route options (Figma 12 · Compare routes) */
+.route-option { border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; text-align: left; background: var(--surface); width: 100%; display: flex; flex-direction: column; gap: 4px; }
 .route-option.on { background: var(--accent-soft); border-color: var(--accent); }
+.route-main { font-size: 16px; line-height: 1.35; color: var(--ink); }
+.route-sub { font-size: 14px; line-height: 1.45; color: var(--muted); }
+
+/* ---------- Figma 11 · Find a destination / 12 · Compare routes ---------- */
+.dest-query {
+  position: absolute; z-index: 7; left: 20px; right: 20px; top: calc(14px + var(--safe-top)); height: 54px;
+  background: var(--surface); border-radius: 16px; padding: 16px; display: flex; align-items: flex-start; gap: 12px;
+}
+.dest-icon { border: none; background: none; padding: 0; width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
+.dest-icon img { display: block; }
+.dest-input { flex: 1; min-width: 0; border: none; outline: none; padding: 0; background: transparent; font: inherit; font-size: 16px; line-height: 1.35; color: var(--ink); }
+.dest-input::placeholder { color: var(--muted); }
+.pick-hint .dest-input { color: var(--muted); }
+.map.picking .maplibregl-canvas { cursor: crosshair; }
+.sheet-layer.find-layer { top: calc(88px + var(--safe-top)); }
+.dest-sheet {
+  background: var(--surface); border-radius: 24px 24px 0 0; padding: 24px 24px calc(40px + var(--safe-bottom));
+  display: flex; flex-direction: column; justify-content: space-between; gap: 28px; animation: rise .22s ease-out;
+}
+.find-layer .dest-sheet { flex: 1; min-height: 0; }
+.dest-list { display: flex; flex-direction: column; gap: 28px; overflow-y: auto; min-height: 0; }
+.dest-list .cap { margin: 0; }
+.place-row { border: none; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.place-name { font-size: 16px; line-height: 1.35; color: var(--ink); }
+.place-detail { font-size: 14px; line-height: 1.45; color: var(--muted); }
+.dest-actions { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.dest-actions .btn.link { height: 56px; font-size: 17px; }
+.compare-details { display: flex; flex-direction: column; gap: 12px; }
+.compare-title { font-size: 26px; font-weight: 400; line-height: 1.2; letter-spacing: -.5px; }
+.compare-options { display: flex; flex-direction: column; gap: 12px; }
+.compare-note { margin-top: -2px; }
+.round-btn.compare-recenter { width: 52px; height: 52px; align-self: flex-end; margin: 0 12px 12px 0; }
 
 /* listening meter */
 .meter { position: relative; height: 8px; background: var(--raised); border-radius: 4px; overflow: hidden; margin: 14px 0 6px; }

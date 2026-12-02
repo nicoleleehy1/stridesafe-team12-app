@@ -10,7 +10,7 @@ import { recentPlaces, searchPlaces } from '../lib/geocode.js';
 import { Btn } from './Chrome.jsx';
 import { IconLocate } from './Icons.jsx';
 
-const detail = (p) => [p.where, p.distanceM != null ? fmtDistance(p.distanceM) : null].filter(Boolean).join(' · ');
+const detail = (p) => [p.where, p.distanceM != null ? fmtDistance(p.distanceM) : null].filter(Boolean).join(', ');
 
 /* 11 · Destination query (top bar) */
 export function DestinationQuery({ value, onChange, onBack }) {
@@ -133,7 +133,7 @@ export function CompareRoutesSheet({ place, compare, selected, onSelect, onStart
       <section className="dest-sheet compare" role="dialog" aria-label="Compare routes">
         <div className="compare-details">
           <h2 className="compare-title">{place.name}</h2>
-          <p className="sub">{[place.where, 'Walking'].filter(Boolean).join(' · ')}</p>
+          <p className="sub">{place.where ? `Walking to ${place.where}` : 'Walking'}</p>
           {state === 'loading' && <p className="sub"><span className="spinner" />Finding walking routes…</p>}
           {state === 'error' && <p className="warn">Walking directions aren’t reachable right now. You can still start with a straight-line route marked approximate.</p>}
           <div className="compare-options" role="radiogroup" aria-label="Routes">
@@ -145,10 +145,10 @@ export function CompareRoutesSheet({ place, compare, selected, onSelect, onStart
                 className={`route-option ${selected === o.id ? 'on' : ''}`}
                 onClick={() => onSelect(o.id)}
               >
-                <span className="route-main">{o.route.durationMin} min · {fmtDistance(o.route.distanceM)}</span>
+                <span className="route-main">{o.route.durationMin} min, {fmtDistance(o.route.distanceM)}</span>
                 <span className="route-sub">
                   {o.via ? `Via ${shortStreet(o.via)}` : 'Walking route'}
-                  {o.tags.length ? ` · ${o.tags.join(' · ')}` : ''}
+                  {o.tags.length ? `, ${o.tags.join(', ')}` : ''}
                 </span>
                 <span className="route-sub">{safetyLine(o)}</span>
               </button>

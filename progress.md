@@ -1,8 +1,21 @@
 # Progress
 
-Last updated: 2026-12-02 (Frame 3 restyle)
+Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 
 ## Done
+
+### Destination search, route comparison and live city data (2026-12-02)
+- [x] Figma 11 · Find a destination: search bar (back / clear), Places results from Photon (OpenStreetMap search-as-you-type, no key, limited to SF), Recent destinations on the device, Choose on map (tap to drop a pin, named by reverse geocoding), Cancel
+- [x] Figma 12 · Compare routes: up to three walking routes (Valhalla alternates, plus a route around strong hazard zones on the fastest one), each with time, distance, "Via" street and reports on route; the default pick is the one with fewer reports within the max detour; Start walk / Change destination; recenter button
+- [x] The chosen destination and route become the walk (persisted); the search pill opens the search, and the usual demo commute stays one tap away under Recent
+- [x] `api/datasf.js` pulls the data types from the research PDF "SF Safety Data, Scoring Plan & Citizen Comparison" (cached 2 min, optional `DATASF_APP_TOKEN`):
+  - incidents: SFPD dispatched calls, real-time (`gnap-fj3t`), last 48 h, and SFPD incident reports (`wg3w-h783`), last 90 days. Person-directed only (assault, robbery, threats, weapons); no drug, warrant, traffic, "passing call", domestic, or calls about a person (suspicious person, homeless, sit/lie)
+  - dark: open 311 Streetlights cases (`vw6y-z8j6`); 311 is used only for physical fixes
+  - closed: active SFMTA temporary street closures (`8x25-yybr`) and active street-use permits that occupy the sidewalk (`b6tj-gt35`; contact fields are never fetched)
+- [x] Route score from the plan (`src/lib/routeRisk.js`): risk = 0.25·dark + 0.25·quiet + 0.15·closed + 0.20·userReports + 0.15·incidents. Dark only counts after sunset (sun position computed on the device); incidents decay with age and are capped at 15%; quiet is 0 until OSM hours / BART hourly data are wired up. Compare routes shows the top two reasons in plain words, never the score
+- [x] Detour cap is now 1.2× (the plan's number; old 40% settings move to 20% once). Compare routes drops longer options but always keeps the direct route
+- [x] Live dispatch calls (under 3 h), streetlight cases, closures and permits merge into the report store as official pins (refreshed every 5 min, walkers' own votes kept), count in the reroute gate like one unconfirmed report each, and show as smaller outlined pins within 150 m of the route. Older dispatch calls and the 90-day incident reports are only used in the score and never drawn, so no neighborhood heat map. Settings has a "Live city data" toggle
+- [x] DataSF failures go to the failure log; routing then uses community reports only
 
 ### UI restyle to Figma "Walking safety · Frame 3 style" (2026-12-02)
 - [x] Design tokens from the Figma variables: accent `#ffb21a`, ink `#1a1814`, muted `#5b5b5b`, bg `#f0f0f0`, border `#cecece`, Inter
@@ -11,6 +24,7 @@ Last updated: 2026-12-02 (Frame 3 restyle)
 - [x] Screens built from the frames: 01 Your usual walk, 02 Sound permission, 03/05 Walking + turn card ("POWELL STREET · Right in 0.6 mi" from Valhalla maneuvers), 04 Detour suggestion, 06 Sound report, 07 Review report, 08 What did you notice?, 09 Still there? (auto-prompted within 45 m of an older report), 10 Walk activity, 15 Microphone is off, 19 Report posted (with undo), Nearby alerts page, arrival
 - [x] Report places named from OpenStreetMap reverse geocoding (cached, 1 request/s), with a route-based fallback
 - [x] Walk activity log (posted, route updated, sound dismissed, confirmations); AI calls and failure log are one tap away from it
+- [x] 2D map mode: "2D/3D" round button and Settings → Map view; flat building footprints, no tilt; choice is remembered
 
 ### Foundation
 - [x] React + Vite mobile web app scaffold, PWA manifest, Adaptive Map palette (`#20352b`, `#dafa63`, `#c3cdc4`, `#fafcf4`)
@@ -48,11 +62,15 @@ Last updated: 2026-12-02 (Frame 3 restyle)
 - [x] Failure path keeps the photo and offers "Describe it myself"; a "no hazard" result is flagged for the user
 
 ## Verified
-- `npm run build` passes; `npm test` passes 13/13
+- Bottom sheets (2026-12-02): every sheet is full width and takes the nav bar's place; tapping the dimmed map closes it (the usual walk and a pre-walk detour offer tuck away instead, and the Map tab brings them back). A detour offer mid-walk still needs an answer. Checked at 375×812.
+- Live model calls with the OpenRouter key (2026-12-02): report merger (gemini-2.5-flash-lite, ~1 s, $0.0001), photo analysis and audio analysis (gemini-3.8-flash, 3–4 s, $0.001–0.002). gemini-2.5-flash was retired on OpenRouter, so audio and vision moved to gemini-3.8-flash
+- `npm run build` passes; `npm test` passes 24/24
+- Destination flow checked in the browser at 393×852: search "Zuni Cafe" → compare (Van Ness vs Franklin, live report counts) → pick Franklin → Start walk turns onto Franklin St; reload keeps the destination; Choose on map names the tapped address
+- `/api/datasf` returns live SFPD calls and 311 cases for the demo area
 - Frame 3 screens checked in the browser at 393×852: usual walk, detour suggestion, take detour, sound permission, walking + turn card, report chooser, what did you notice, review, report posted, nearby alerts
 - In the browser at 402×874: map renders, seeded reports trigger the "Safer route available" card (fallback path without a key), accepting switches the route, demo walk progresses, a manual report posts and triggers a recheck
 - API endpoints respond correctly locally, including a clean `nokey` error
 
 ## Not verified yet
-- **Live model calls.** No OpenRouter key is configured on this machine yet. Add `OPENROUTER_API_KEY` to `.env.local` and try a photo, an audio clip, and a fresh page load (merger).
+- Score tuning with 3+ users (the plan's weights are starting points), and the neighborhood check from the plan's bias section (Mission, Tenderloin, Sunset)
 - On-device testing (iOS Safari mic and camera permissions, earbud mic levels)

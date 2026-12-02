@@ -29,6 +29,17 @@ export function useAdaptiveRoute(commute, activeReports) {
   // 1. usual route
   useEffect(() => {
     let cancelled = false;
+    setAlt(null);
+    setUsing('usual');
+    setDecision(null);
+    setOfferOpen(false);
+    setStatus('loading');
+    // A route the walker already picked on Compare routes is used as-is.
+    if (commute.route) {
+      setUsual(commute.route);
+      return undefined;
+    }
+    setUsual(null);
     getWalkingRoute(commute.start.coord, commute.end.coord)
       .then((r) => !cancelled && setUsual(r))
       .catch((err) => {

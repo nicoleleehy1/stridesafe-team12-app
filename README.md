@@ -36,6 +36,8 @@ npm run dev
 
 Open http://localhost:5173. Camera and mic need HTTPS or localhost.
 
+Optional: `DATASF_APP_TOKEN=...` raises the DataSF rate limit for live city data. It works without one.
+
 The app works without a key, but each AI call then falls back: the merger uses distance clustering and template sentences, and photo and audio drop to manual reporting. Each fallback shows up in the failure log.
 
 ```bash

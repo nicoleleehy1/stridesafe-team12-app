@@ -6,11 +6,16 @@ import {
   PostedSheet, ReportChooser, ReviewSheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
 } from './components/Sheets.jsx';
 import { ActivitySheet, NearbyPage, SettingsSheet } from './components/ActivityView.jsx';
+import { CompareRoutesSheet, DestinationQuery, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
 import { DEMO_COMMUTE } from './data/seed.js';
 import { categoryInfo } from './data/categories.js';
 import { callApi } from './lib/api.js';
-import { ON_ROUTE_M } from './lib/hazards.js';
+import { NEAR_ROUTE_M, ON_ROUTE_M } from './lib/hazards.js';
 import { distanceToLine, haversine } from './lib/geo.js';
+import { rememberPlace, reversePlace, SF_BBOX } from './lib/geocode.js';
+import { useOfficialReports } from './lib/officialReports.js';
+import { isDark } from './lib/sun.js';
+import { defaultOption, useRouteOptions } from './lib/useRouteOptions.js';
 import { nextManeuver, streetNear } from './lib/format.js';
 import { resizeImage, speak } from './lib/media.js';
 import { placeName, usePlacesVersion } from './lib/places.js';
@@ -23,8 +28,15 @@ import { useWalk } from './lib/useWalk.js';
 
 const CONFIRM_PROMPT_M = 45;
 
+const inSF = ([lng, lat]) => lng > SF_BBOX[0] && lng < SF_BBOX[2] && lat > SF_BBOX[1] && lat < SF_BBOX[3];
+
+function savedCommute() {
+  const d = settingsStore.get().destination;
+  return d ? { id: `to-${d.coord.join(',')}`, name: `To ${d.label}`, start: d.start || DEMO_COMMUTE.start, end: { label: d.label, coord: d.coord } } : DEMO_COMMUTE;
+}
+
 export default function App() {
-  const commute = DEMO_COMMUTE;
+  const [commute, setCommute] = useState(savedCommute);
   const allReports = useStore(reportStore);
   useStore(ledgerStore);
   const settings = useStore(settingsStore);
@@ -38,7 +50,34 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const reports = useMemo(() => activeReports(allReports), [allReports, tick]);
 
-  const route = useAdaptiveRoute(commute, reports);
+  // Scoring plan: lighting only matters after sunset (dark_s is 0 by day).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const dark = useMemo(() => isDark(new Date(), commute.start.coord), [tick, commute]);
+  const scoringReports = useMemo(
+    () => (dark ? reports : reports.filter((r) => categoryInfo(r.category).family !== 'lighting')),
+    [reports, dark],
+  );
+  const route = useAdaptiveRoute(commute, scoringReports);
+
+  /* ---------- Figma 11 / 12: find a destination, compare routes ---------- */
+  // find = null | { step: 'search' | 'pick' | 'compare', query, start, place, selected }
+  const [find, setFind] = useState(null);
+  const [pendingStart, setPendingStart] = useState(false);
+  // Live DataSF reports around the current walk and any destination being compared.
+  const official = useOfficialReports(
+    [route.usual?.coords, find?.place ? [find.start.coord, find.place.coord] : null],
+    { enabled: settings.cityData !== false },
+  );
+  const compare = useRouteOptions(find?.step === 'compare' ? find.start.coord : null, find?.step === 'compare' ? find.place.coord : null, scoringReports, {
+    signals: official.signals, dark, maxDetourPct: settings.maxDetourPct,
+  });
+  const selectedOption = compare.options.find((o) => o.id === find?.selected) || null;
+  useEffect(() => {
+    if (find?.step === 'compare' && !find.selected && compare.options.length) {
+      setFind((f) => f && { ...f, selected: defaultOption(compare.options) });
+    }
+  }, [find, compare.options]);
+
   const walk = useWalk(route.active?.coords, { demo: settings.demoWalk });
 
   // sheet = an explicit screen the user opened; null shows the default for the mode.
@@ -49,6 +88,10 @@ export default function App() {
   const [recenterKey, setRecenterKey] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [arrived, setArrived] = useState(false);
+  // The home sheet (usual walk or a detour offer) can be tucked away by tapping the
+  // dimmed map to see the whole map; the Map tab brings it back.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => setTucked(false), [commute, walk.active]);
   const promptedRef = useRef(new Set());
   const photoInput = useRef(null);
   const photoJob = useRef(0);
@@ -112,6 +155,59 @@ export default function App() {
     else if (settings.listenPref === 'on' && !listening) audio.start();
     else setSheet(null);
   }
+  function openFind() {
+    setSheet(null);
+    setPanel('main');
+    setFind({ step: 'search', query: '', start: DEMO_COMMUTE.start, place: null, selected: null });
+    if (!settings.demoWalk && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          const coord = [p.coords.longitude, p.coords.latitude];
+          if (inSF(coord)) setFind((f) => f && { ...f, start: { label: 'Your location', coord } });
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+      );
+    }
+  }
+  function pickPlace(place) {
+    setFind((f) => f && { ...f, step: 'compare', place, selected: null });
+  }
+  async function pickOnMap(coord) {
+    if (!inSF(coord)) {
+      notify('Choose a spot in San Francisco. City data only covers SF.');
+      return;
+    }
+    setFind((f) => f && { ...f, step: 'compare', place: { id: 'pending', name: 'Dropped pin', where: '', coord }, selected: null });
+    const named = await reversePlace(coord, find?.start.coord);
+    setFind((f) => (f?.place?.coord === coord ? { ...f, place: named } : f));
+  }
+  function startFromCompare() {
+    const place = find.place;
+    const chosen = selectedOption || compare.options[0];
+    rememberPlace(place);
+    const isUsual = haversine(place.coord, DEMO_COMMUTE.end.coord) < 40 && find.start === DEMO_COMMUTE.start;
+    settingsStore.set((x) => ({ ...x, destination: isUsual ? null : { label: place.name, coord: place.coord, start: find.start } }));
+    setCommute({
+      id: isUsual ? DEMO_COMMUTE.id : `to-${place.coord.join(',')}`,
+      name: isUsual ? DEMO_COMMUTE.name : `To ${place.name}`,
+      start: find.start,
+      end: { label: place.name, coord: place.coord },
+      route: chosen?.route,
+    });
+    logEvent('Destination set', `${place.name}${chosen?.via ? `, via ${chosen.via}` : ''}`);
+    setFind(null);
+    setPendingStart(true);
+  }
+  // Start once the chosen route is in place.
+  useEffect(() => {
+    if (pendingStart && route.usual && (!commute.route || route.usual === commute.route)) {
+      setPendingStart(false);
+      startWalk();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingStart, route.usual, commute]);
+
   function endWalk(reason = 'Walk ended') {
     walk.stop();
     audio.stop();
@@ -132,7 +228,7 @@ export default function App() {
     const extra = route.alt.durationMin - route.usual.durationMin;
     const via = route.alt.streets.find((s) => !route.usual.streets.includes(s));
     route.accept();
-    logEvent('Route updated', `${via ? `Via ${via} · ` : ''}${extra > 0 ? `${extra} minutes longer` : 'same time'}`);
+    logEvent('Route updated', `${via ? `Via ${via}, ` : ''}${extra > 0 ? `${extra} minutes longer` : 'same time'}`);
     speak('Route updated.');
   }
 
@@ -205,9 +301,17 @@ export default function App() {
     const ev = [...(route.decision?.evidence || [])].sort((a, b) => b.createdAt - a.createdAt);
     return new Set(ev.slice(0, 1).map((r) => r.id));
   }, [route.decision]);
+  // City data is dense (dozens of 311 cases per square mile), so the map and
+  // Nearby list only show official reports close to the routes on screen.
+  const lines = useMemo(
+    () => (find?.step === 'compare' ? compare.options.map((o) => o.route.coords) : [route.usual?.coords, route.alt?.coords]).filter(Boolean),
+    [find?.step, compare.options, route.usual, route.alt],
+  );
   const markerReports = useMemo(
-    () => reports.map((r) => (route.usual ? { ...r, distanceM: Math.round(distanceToLine(r.coord, route.usual.coords)) } : r)),
-    [reports, route.usual],
+    () => reports
+      .map((r) => (lines.length ? { ...r, distanceM: Math.round(Math.min(...lines.map((c) => distanceToLine(r.coord, c)))) } : r))
+      .filter((r) => !r.official || (r.distanceM != null && r.distanceM <= NEAR_ROUTE_M)),
+    [reports, lines],
   );
   const showingOffer = route.offerOpen && !sheet;
   const altPreview = showingOffer && route.decision?.outcome === 'reroute' ? route.alt?.coords : null;
@@ -223,7 +327,10 @@ export default function App() {
   function onTab(t) {
     setTab(t);
     setPanel('main');
-    if (t === 'map') setSheet(null);
+    if (t === 'map') {
+      setSheet(null);
+      setTucked(false);
+    }
     if (t === 'report') setSheet({ type: 'chooser' });
     if (t === 'profile') setSheet({ type: 'activity' });
   }
@@ -236,8 +343,38 @@ export default function App() {
   /* ---------- which sheet ---------- */
   let content = null;
   let dim = true;
+  let screen = null;
+  // What tapping the dimmed map does: closes the sheet the way its own Cancel/Close would.
+  let dismiss = closeSheet;
   const s = sheet;
-  if (s?.type === 'permission') {
+  if (find?.step === 'search') {
+    dismiss = () => setFind(null);
+    content = (
+      <FindDestinationSheet
+        query={find.query}
+        near={find.start.coord}
+        usual={commute.id === DEMO_COMMUTE.id ? null : { id: 'usual', name: DEMO_COMMUTE.end.label, where: 'Usual walk', coord: DEMO_COMMUTE.end.coord }}
+        onPick={pickPlace}
+        onChooseOnMap={() => setFind((f) => ({ ...f, step: 'pick' }))}
+        onCancel={() => setFind(null)}
+      />
+    );
+  } else if (find?.step === 'pick') {
+    content = null;
+  } else if (find?.step === 'compare') {
+    dismiss = () => setFind(null);
+    content = (
+      <CompareRoutesSheet
+        place={find.place}
+        compare={{ ...compare, sourcesNote: officialNote(official, dark) }}
+        selected={find.selected}
+        onSelect={(id) => setFind((f) => ({ ...f, selected: id }))}
+        onStart={startFromCompare}
+        onChange={() => setFind((f) => ({ ...f, step: 'search', place: null, selected: null }))}
+        onRecenter={() => setRecenterKey((k) => k + 1)}
+      />
+    );
+  } else if (s?.type === 'permission') {
     content = <ListenPermissionSheet onAllow={turnOnListening} onNotNow={() => { settingsStore.set((x) => ({ ...x, listenPref: 'off' })); setSheet(null); }} />;
   } else if (s?.type === 'micoff') {
     content = <MicOffSheet message={audio.error} onRetry={turnOnListening} onContinue={() => setSheet(null)} />;
@@ -254,6 +391,7 @@ export default function App() {
       />
     );
   } else if (s?.type === 'analyzing') {
+    dismiss = () => { photoJob.current++; closeSheet(); };
     content = (
       <AnalyzingSheet
         photo={s.photo}
@@ -265,6 +403,7 @@ export default function App() {
       />
     );
   } else if (s?.type === 'notice') {
+    dismiss = () => { if (s.draft.source === 'audio') logEvent('Sound check dismissed', 'Nothing posted'); closeSheet(); };
     content = (
       <NoticeSheet
         reason={s.reason}
@@ -275,6 +414,7 @@ export default function App() {
       />
     );
   } else if (s?.type === 'sound') {
+    dismiss = () => { logEvent('Sound check dismissed', 'Nothing posted'); closeSheet(); };
     content = (
       <SoundReportSheet
         draft={s.draft}
@@ -317,33 +457,44 @@ export default function App() {
   } else if (s?.type === 'activity') {
     content = <ActivitySheet onClose={closeSheet} />;
   } else if (s?.type === 'settings') {
-    content = <SettingsSheet onClose={closeSheet} />;
-  } else if (showingOffer) {
+    screen = <SettingsSheet onClose={closeSheet} />; // a full screen, not a sheet
+  } else if (showingOffer && !tucked) {
+    // Before a walk, tapping the map tucks the offer away (the Map tab brings it
+    // back). Mid-walk a detour needs an answer, so the map tap does nothing.
+    dismiss = walk.active ? null : () => setTucked(true);
     content = <DetourSheet route={route} placeOf={placeOf} onAccept={acceptDetour} onDecline={route.decline} />;
   } else if (arrived) {
+    dismiss = () => setArrived(false);
     content = <ArrivedSheet commute={commute} onDone={() => { setArrived(false); }} onActivity={() => setSheet({ type: 'activity' })} />;
   } else if (walk.active && panel !== 'nearby') {
     dim = false;
     content = <WalkingCard walk={walk} route={route} commute={commute} onReport={() => setSheet({ type: 'chooser' })} onEnd={() => endWalk()} />;
-  } else if (panel === 'nearby') {
+  } else if (panel === 'nearby' || tucked) {
     content = null;
   } else {
-    dim = false;
-    content = <UsualWalkSheet commute={commute} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} />;
+    dismiss = () => setTucked(true);
+    content = <UsualWalkSheet commute={commute} usual={commute.id === DEMO_COMMUTE.id} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} />;
   }
 
-  const showNav = !walk.active && panel !== 'nearby' ? !content || !dim || ['chooser', 'activity', 'settings'].includes(s?.type) : panel === 'nearby';
+  const finding = Boolean(find);
+  // A sheet from the bottom takes the nav bar's place; the bar comes back when it closes.
+  const showNav = !screen && (panel === 'nearby' || (!finding && !walk.active && !content));
+  const others = compare.options.filter((o) => o.id !== find?.selected);
+  const mapStart = find?.step === 'compare' ? find.start : commute.start;
+  const mapEnd = find?.step === 'compare' ? { label: find.place.name, coord: find.place.coord } : commute.end;
   const rail = <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />;
 
   return (
     <div className="app">
       <MapView
-        start={commute.start}
-        end={commute.end}
-        activeCoords={altPreview || route.active?.coords}
-        usualCoords={showUsual ? route.usual?.coords : null}
-        routeLabel={route.using === 'alt' || altPreview ? 'Safer route' : null}
-        zones={route.decision?.zones}
+        start={mapStart}
+        end={mapEnd}
+        activeCoords={find?.step === 'compare' ? selectedOption?.route.coords : altPreview || route.active?.coords}
+        usualCoords={find?.step === 'compare' ? others[0]?.route.coords : showUsual ? route.usual?.coords : null}
+        routeLabel={find?.step === 'compare' ? null : route.using === 'alt' || altPreview ? 'Safer route' : null}
+        zones={find ? null : route.decision?.zones}
+        onMapPick={find?.step === 'pick' ? pickOnMap : null}
+        padBottom={find?.step === 'compare' ? 540 : 430}
         reports={markerReports}
         labelIds={avoidedIds}
         user={walk.pos}
@@ -351,28 +502,42 @@ export default function App() {
         onSelectReport={(id) => setSheet({ type: 'confirm', id })}
         recenterKey={recenterKey}
         follow={walk.active}
+        mode={settings.mapMode || '3d'}
       />
-      {content && dim && <div className="map-dim" />}
+      {content && dim && (
+        <div
+          className={`map-dim ${dismiss ? 'tappable' : ''}`}
+          onClick={dismiss || undefined}
+          aria-hidden="true"
+        />
+      )}
 
-      {walk.active ? <TurnCard maneuver={maneuver} /> : panel !== 'nearby' && <SearchPill destination={commute.end.label} onClick={() => setSheet({ type: 'settings' })} />}
-      {panel !== 'nearby' && rail}
-      {panel !== 'nearby' && (
+      {find?.step === 'search' && (
+        <DestinationQuery value={find.query} onChange={(q) => setFind((f) => ({ ...f, query: q }))} onBack={() => setFind(null)} />
+      )}
+      {find?.step === 'pick' && <PickOnMapBar onCancel={() => setFind((f) => ({ ...f, step: 'search' }))} />}
+      {!finding && (walk.active ? <TurnCard maneuver={maneuver} /> : panel !== 'nearby' && <SearchPill destination={commute.end.label} usual={commute.id === DEMO_COMMUTE.id} onClick={openFind} />)}
+      {!finding && panel !== 'nearby' && rail}
+      {!finding && panel !== 'nearby' && (
         <RoundButtons
           high={false}
           listening={listening}
           onSettings={() => setSheet({ type: 'settings' })}
           onListen={() => setSheet(listening ? { type: 'listening' } : settings.listenPref === null ? { type: 'permission' } : { type: 'listening' })}
           onRecenter={() => setRecenterKey((k) => k + 1)}
+          mode={settings.mapMode || '3d'}
+          onToggleMode={() => settingsStore.set((x) => ({ ...x, mapMode: x.mapMode === '2d' ? '3d' : '2d' }))}
         />
       )}
-      {!online && <div className="banner">Offline · showing your saved route. New reports will wait until you reconnect.</div>}
+      {!online && <div className="banner">You’re offline, so this is your saved route. New reports will wait until you reconnect.</div>}
       {walk.gpsError && <div className="banner">Location: {walk.gpsError}</div>}
 
       {panel === 'nearby' && (
         <NearbyPage reports={markerReports} placeOf={placeOf} onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }} rail={rail} />
       )}
 
-      <div className={`sheet-layer ${showNav && content ? 'above-nav' : ''}`}>{content}</div>
+      <div className={`sheet-layer ${find?.step === 'search' ? 'find-layer' : ''}`}>{content}</div>
+      {screen}
       {toast && <div className="toast" role="status">{toast}</div>}
       {showNav && <BottomNav tab={tab} onTab={onTab} />}
 
@@ -389,4 +554,11 @@ export default function App() {
       />
     </div>
   );
+}
+
+function officialNote(official, dark) {
+  if (official.state === 'error') return 'City data (DataSF) is unreachable right now: comparing walker reports only.';
+  if (!official.fetchedAt) return 'Loading city data from DataSF…';
+  const mins = Math.round((Date.now() - official.fetchedAt) / 60000);
+  return `Scored on streetlight outages${dark ? '' : ' (after sunset)'}, closures, walker reports and police data from DataSF. Updated ${mins < 1 ? 'just now' : `${mins} min ago`}.`;
 }

@@ -12,18 +12,18 @@ export const LOW_CONFIDENCE = 0.6;
 const IMPACT = { 1: 'Minor impact on walking', 2: 'Moderate impact on walking', 3: 'Serious impact on walking' };
 
 /* 01 · Your usual walk */
-export function UsualWalkSheet({ commute, route, status, onStart, onEdit }) {
+export function UsualWalkSheet({ commute, usual = true, route, status, onStart, onEdit }) {
   return (
-    <Sheet label="Your usual walk">
-      <h2>Your usual walk</h2>
+    <Sheet label={usual ? 'Your usual walk' : 'Your walk'}>
+      <h2>{usual ? 'Your usual walk' : 'Your walk'}</h2>
       <p className="body">{commute.start.label}</p>
       <div className="gap-s" />
       <p className="body">{commute.end.label}</p>
       <p className="big-stat">
-        {route ? `${route.durationMin} min  ·  ${fmtDistance(route.distanceM)}` : 'Finding a route…'}
+        {route ? `${route.durationMin} min, ${fmtDistance(route.distanceM)}` : 'Finding a route…'}
       </p>
       <p className="cap">
-        {status === 'evaluating' ? 'Checking reports along your route…' : 'Arrive ' + (route ? etaClock(route.durationMin) : '—') + ' if you leave now · demo commute'}
+        {status === 'evaluating' ? 'Checking reports along your route…' : 'Arrive ' + (route ? etaClock(route.durationMin) : '—') + ' if you leave now' + (usual ? ' (demo commute)' : '')}
       </p>
       <div className="actions">
         <Btn onClick={onStart} disabled={!route}>Start walk</Btn>
@@ -76,9 +76,9 @@ export function WalkingCard({ walk, route, commute, onReport, onEnd }) {
   const via = rerouted ? route.alt?.streets.find((s) => !route.usual.streets.includes(s)) : null;
   return (
     <Sheet label="Walk progress">
-      <h2>{mins} min  ·  {etaClock(mins)}</h2>
+      <h2>{mins} min, arrive {etaClock(mins)}</h2>
       <p className="sub">
-        {rerouted && via ? `Via ${via} · safer route` : `${commute.end.label}, ${fmtDistance(walk.remainingM)} left`}
+        {rerouted && via ? `Safer route via ${via}` : `${commute.end.label}, ${fmtDistance(walk.remainingM)} left`}
       </p>
       <div className="actions row">
         <Btn kind="secondary" onClick={onReport}>Report</Btn>
@@ -105,9 +105,9 @@ export function DetourSheet({ route, placeOf, onAccept, onDecline }) {
       <h2>{info ? info.label : 'Reported on your route'}</h2>
       {lead && <p className="body">{placeOf(lead.coord)}</p>}
       <div className="gap-s" />
-      <p className="cap">{n} report{n === 1 ? '' : 's'}{latest ? ` · latest ${timeAgo(latest)}` : ''}</p>
+      <p className="cap">{n} report{n === 1 ? '' : 's'}{latest ? `, latest ${timeAgo(latest)}` : ''}</p>
       <div className="gap-s" />
-      {isReroute && <p className="body">Via {via || 'another street'} · {extra > 0 ? `adds ${extra} min` : 'same time'}</p>}
+      {isReroute && <p className="body">Via {via || 'another street'}, {extra > 0 ? `adds ${extra} min` : 'same time'}</p>}
       {decision.outcome === 'too_long' && <p className="body">The detour adds {extra} min, more than your limit.</p>}
       {decision.outcome === 'warn' && <p className="body">No reasonable detour. Stay alert on this stretch.</p>}
       {clears && <p className="cap" style={{ marginTop: 6 }}>Clears in {timeUntil(clears)} unless reconfirmed</p>}
@@ -116,7 +116,7 @@ export function DetourSheet({ route, placeOf, onAccept, onDecline }) {
       <div className="actions">
         {isReroute ? (
           <>
-            <Btn onClick={onAccept}>Take detour · {alt.durationMin} min</Btn>
+            <Btn onClick={onAccept}>Take detour ({alt.durationMin} min)</Btn>
             <Btn kind="secondary" onClick={onDecline}>Keep current route</Btn>
           </>
         ) : (
@@ -180,7 +180,7 @@ export function SoundReportSheet({ draft, place, onPost, onNotNow, onEdit, voice
   return (
     <Sheet label="Report a loud sound?">
       <h2>Report a loud sound?</h2>
-      <p className="cap">{place} · just now</p>
+      <p className="cap">{place}, just now</p>
       <div className="gap-m" />
       <p className="body">{draft.description || `Possible ${short}.`} Confirm what you heard.</p>
       <AiLabel confidence={draft.confidence} model={draft.model} />
@@ -251,7 +251,7 @@ export function ReviewSheet({ draft, place, onPost, onCancel, onRetake }) {
       <h2>Review report</h2>
       <p className="cap">
         {draft.photo ? 'Photo attached' : draft.source === 'audio' ? 'From sound detection' : 'Manual report'}
-        {draft.photo && onRetake ? <> · <button className="btn link" style={{ height: 'auto', padding: 0, fontSize: 12 }} onClick={onRetake}>Retake</button></> : null}
+        {draft.photo && onRetake ? <>. <button className="btn link" style={{ height: 'auto', padding: 0, fontSize: 12 }} onClick={onRetake}>Retake</button></> : null}
       </p>
       {draft.photo && <img className="photo" src={draft.photo} alt="Your photo" />}
       <div className="gap-s" />
@@ -287,7 +287,7 @@ export function ReviewSheet({ draft, place, onPost, onCancel, onRetake }) {
         </div>
       )}
       {draft.aiGenerated && <AiLabel confidence={draft.confidence} model={draft.model} />}
-      {edited && draft.aiGenerated && <span className="cap"> · edited by you</span>}
+      {edited && draft.aiGenerated && <span className="cap"> (edited by you)</span>}
       {draft.noHazard && <p className="warn">The AI didn’t see a hazard in this photo. Check the details or cancel.</p>}
       {low && !draft.noHazard && <p className="warn">The AI isn’t sure about this one. Please check the type before posting.</p>}
       <div className="actions">
@@ -305,7 +305,7 @@ export function PostedSheet({ report, place, walking, onBack, onUndo }) {
       <h2>Report posted</h2>
       <p className="body">{report.title}</p>
       <div className="gap-s" />
-      <p className="cap">{place} · Visible nearby for {timeUntil(report.expiresAt)}</p>
+      <p className="cap">{place}. Visible nearby for {timeUntil(report.expiresAt)}</p>
       <div className="actions">
         <Btn onClick={onBack}>{walking ? 'Back to walk' : 'Back to map'}</Btn>
         <Btn kind="link" onClick={onUndo}>Undo report</Btn>
@@ -330,7 +330,11 @@ export function ConfirmSheet({ report, place, prompt, onStill, onFixed, onSkip }
       <h2>{prompt ? question : report.title}</h2>
       <p className="body">{place}</p>
       <div className="gap-s" />
-      <p className="cap">{info.label} · reported {timeAgo(report.createdAt)} by {people} {people === 1 ? 'person' : 'people'}{report.seeded ? ' · demo data' : ''}</p>
+      <p className="cap">
+        {report.official
+          ? `${info.label}: ${report.dataset === 'gnap-fj3t' ? 'SFPD dispatched call' : 'SF 311 case'} ${timeAgo(report.createdAt)}, from DataSF${report.confirmations ? `, confirmed by ${report.confirmations}` : ''}`
+          : `${info.label}, reported ${timeAgo(report.createdAt)} by ${people} ${people === 1 ? 'person' : 'people'}${report.seeded ? ' (demo data)' : ''}`}
+      </p>
       {report.photo && <img className="photo" src={report.photo} alt="Reported condition" />}
       {!prompt && report.description && <p className="body" style={{ marginTop: 10 }}>{report.description}</p>}
       {report.aiGenerated && <AiLabel confidence={report.confidence} model={report.model} />}
@@ -393,7 +397,7 @@ export function ListeningSheet({ audio, onClose, onUploadClip }) {
       {lastResult && (
         <p className="cap" style={{ marginTop: 8 }}>
           Last check: {lastResult.category === 'none' ? 'nothing to report' : categoryInfo(lastResult.category).label}
-          {lastResult.heard?.length ? ` · heard ${lastResult.heard.join(', ')}` : ''}
+          {lastResult.heard?.length ? `, heard ${lastResult.heard.join(', ')}` : ''}
         </p>
       )}
       <div className="actions">

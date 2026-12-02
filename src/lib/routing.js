@@ -28,13 +28,25 @@ async function valhalla(body, timeoutMs) {
 }
 
 export function parseTrip(trip) {
-  const leg = trip.legs[0];
+  // Routes through drawn waypoints can come back as several legs: join them.
+  const coords = [];
+  const raw = [];
+  for (const leg of trip.legs) {
+    const offset = coords.length ? coords.length - 1 : 0;
+    const pts = decodePolyline(leg.shape);
+    coords.push(...(coords.length ? pts.slice(1) : pts));
+    for (const m of leg.maneuvers || []) {
+      if ([4, 5, 6].includes(m.type) && leg !== trip.legs.at(-1)) continue; // mid-route "arrive"
+      raw.push({ ...m, begin_shape_index: m.begin_shape_index + offset });
+    }
+  }
+  const leg = { maneuvers: raw };
   const streets = [];
   for (const m of leg.maneuvers || []) {
     for (const s of namedStreets(m.street_names)) if (!streets.includes(s)) streets.push(s);
   }
   return {
-    coords: decodePolyline(leg.shape),
+    coords,
     durationMin: Math.max(1, Math.round(trip.summary.time / 60)),
     distanceM: Math.round(trip.summary.length * 1000),
     streets: streets.slice(0, 4),
@@ -56,6 +68,23 @@ export async function getWalkingRoute(from, to, avoidZones = [], { timeoutMs = 1
     exclude_polygons: avoidZones.map((z) => circlePolygon([z.center.lng, z.center.lat], Math.max(70, z.radiusM), 12)),
   }, timeoutMs);
   return parseTrip(data.trip);
+}
+
+// A route shaped by what the walker drew: pass through points along the
+// "go this way" lines and stay out of a band around the "blocked" lines.
+// waypoints: [lng, lat][] in walking order; avoid: polygons ([lng, lat][] rings).
+export async function getDrawnRoute(from, to, waypoints = [], avoid = [], { timeoutMs = 15000 } = {}) {
+  const data = await valhalla({
+    locations: [
+      { lon: from[0], lat: from[1] },
+      ...waypoints.map(([lon, lat]) => ({ lon, lat, type: 'through' })),
+      { lon: to[0], lat: to[1] },
+    ],
+    costing: 'pedestrian',
+    directions_options: { units: 'kilometers' },
+    exclude_polygons: avoid,
+  }, timeoutMs);
+  return { ...parseTrip(data.trip), drawn: true };
 }
 
 // Up to three distinct walking routes for Figma 12 · Compare routes.

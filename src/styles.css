@@ -161,10 +161,10 @@ textarea.field { resize: vertical; }
   background: var(--surface); border-radius: 16px; padding: 16px; display: flex; align-items: flex-start; gap: 12px;
 }
 .dest-icon { border: none; background: none; padding: 0; width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
-.screen-head .dest-icon img { filter: brightness(0); } /* the Figma chevron is near-white; draw it in ink on a white screen */
-.dest-icon img { display: block; }
+.dest-icon img { display: block; filter: brightness(0); opacity: .8; } /* the Figma icons are near-white (#E9EEF5); draw them in ink on white bars */
 .dest-input { flex: 1; min-width: 0; border: none; outline: none; padding: 0; background: transparent; font: inherit; font-size: 16px; line-height: 1.35; color: var(--ink); }
 .dest-input::placeholder { color: var(--muted); }
+.pick-hint { height: auto; min-height: 54px; align-items: center; }
 .pick-hint .dest-input { color: var(--muted); }
 .map.picking .maplibregl-canvas { cursor: crosshair; }
 .sheet-layer.find-layer { top: calc(88px + var(--safe-top)); }
@@ -180,7 +180,8 @@ textarea.field { resize: vertical; }
 .place-detail { font-size: 14px; line-height: 1.45; color: var(--muted); }
 .dest-actions { display: flex; flex-direction: column; gap: 8px; flex: none; }
 .dest-actions .btn.link { height: 56px; font-size: 17px; }
-.compare-details { display: flex; flex-direction: column; gap: 12px; }
+.dest-sheet.compare { max-height: min(540px, calc(100dvh - 220px - var(--safe-top))); gap: 20px; padding-bottom: calc(24px + var(--safe-bottom)); } /* matches the map's padBottom so the routes stay in view */
+.compare-details { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
 .compare-title { font-size: 26px; font-weight: 400; line-height: 1.2; letter-spacing: -.5px; }
 .compare-options { display: flex; flex-direction: column; gap: 12px; }
 .compare-note { margin-top: -2px; }
@@ -227,4 +228,26 @@ textarea.field { resize: vertical; }
 .toast { position: absolute; left: 24px; right: 24px; top: calc(130px + var(--safe-top)); z-index: 9; background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 14px; font-size: 14px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
 .banner { position: absolute; z-index: 5; left: 20px; right: 20px; top: calc(110px + var(--safe-top)); background: var(--caution-tile); color: #8a4b00; border-radius: 12px; padding: 8px 12px; font-size: 12px; }
 .muted { color: var(--muted); }
+.map.drawing .maplibregl-canvas { cursor: crosshair; }
 .mode-btn { font-size: 14px; font-weight: 600; letter-spacing: .3px; }
+
+/* ---------- draw your own route ---------- */
+.draw-sheet { padding-top: 18px; }
+.draw-sheet h2 { margin-bottom: 12px; }
+.draw-kinds .chip { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+.swatch { width: 18px; height: 0; border-top: 3px dashed; flex: none; }
+.swatch.prefer { color: #1a1814; }
+.swatch.avoid { color: #d9473b; }
+.draw-tools { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.draw-tools .btn.link { height: auto; padding: 0; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
+.draw-tools .btn.link:disabled { opacity: .4; }
+.draw-tools .cap { margin-left: auto; }
+.draw-sheet .actions { margin-top: 16px; }
+
+/* ---------- alert groups, sources ---------- */
+.group-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink); margin: 18px 0 8px; }
+.group-head .count { color: var(--muted); font-weight: 400; }
+.source-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 13px; color: var(--ink); text-decoration: none; }
+.source-row .grow { flex: 1; min-width: 0; }
+.source-row .muted { display: block; font-size: 12px; }
+a.source-row:active { opacity: .7; }

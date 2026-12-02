@@ -3,7 +3,8 @@ import * as maplibregl from 'maplibre-gl';
 // MapLibre 6 finds its worker relative to its own file, which breaks once
 // Vite bundles it, so point it at the emitted worker asset explicitly.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { categoryInfo } from '../data/categories.js';
+import { categoryInfo, groupOf } from '../data/categories.js';
+import { groupIconMarkup } from '../data/groupIcons.js';
 import { bboxOf, circlePolygon, pointAlong, lineLength } from '../lib/geo.js';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -21,8 +22,12 @@ const PALETTE = {
   roadCasing: '#c4c4c4',
   building: '#e9e9e9', // raised / white blocks
   label: '#5b5b5b',
-  route: '#ffb21a', // merged/accent
+  route: '#ffb21a', // merged/accent: a detour (safer route)
   routeEdge: '#b97c06',
+  routeNormal: '#ffedc2', // accent-soft: the normal route, no detour
+  routeNormalEdge: '#d9a43a',
+  drawPrefer: '#1a1814',
+  drawAvoid: '#d9473b',
   usual: '#9b9b9b',
   ink: '#1a1814',
 };
@@ -107,7 +112,32 @@ function addRouteLayers(map) {
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': PALETTE.route, 'line-width': 6 },
   });
+  // Lines the walker traces in draw mode: dark for "go this way", red for "blocked".
+  map.addSource('drawn', { type: 'geojson', data: empty });
+  map.addLayer({
+    id: 'drawn-line', type: 'line', source: 'drawn',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': ['match', ['get', 'kind'], 'avoid', PALETTE.drawAvoid, PALETTE.drawPrefer],
+      'line-width': 5,
+      'line-dasharray': [1.5, 1.2],
+      'line-opacity': 0.9,
+    },
+  });
 }
+
+function setRouteTone(map, tone) {
+  const normal = tone === 'normal';
+  map.setPaintProperty('active-line', 'line-color', normal ? PALETTE.routeNormal : PALETTE.route);
+  map.setPaintProperty('active-edge', 'line-color', normal ? PALETTE.routeNormalEdge : PALETTE.routeEdge);
+}
+
+const strokesData = (strokes) => ({
+  type: 'FeatureCollection',
+  features: strokes.filter((st) => st.points.length > 1).map((st) => ({
+    type: 'Feature', properties: { kind: st.kind }, geometry: { type: 'LineString', coordinates: st.points },
+  })),
+});
 
 function el(className, html) {
   const d = document.createElement('div');
@@ -123,10 +153,10 @@ function travelBearing(a, b) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
-const WARN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.4v.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 export default function MapView({
   start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, onMapPick, padBottom = 430, mode = '3d',
+  routeTone = 'detour', drawing = null,
 }) {
   const pitch = mode === '2d' ? 0 : 55;
   const modeRef = useRef(mode);
@@ -139,6 +169,8 @@ export default function MapView({
   onSelectRef.current = onSelectReport;
   const onPickRef = useRef(onMapPick);
   onPickRef.current = onMapPick;
+  const drawRef = useRef(drawing);
+  drawRef.current = drawing;
 
   // Create the map once.
   useEffect(() => {
@@ -187,6 +219,82 @@ export default function MapView({
       endPin.getElement().style.visibility = end.hidden ? 'hidden' : 'visible';
     }
   }, [start, end]);
+
+  // Normal route in light yellow; a detour (safer route) in amber.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const go = () => setRouteTone(map, routeTone);
+    if (readyRef.current) go();
+    else map.once('am-ready', go);
+  }, [routeTone]);
+
+  // Draw mode: one finger (or the mouse) traces a line instead of panning.
+  const drawingOn = Boolean(drawing);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return undefined;
+    containerRef.current?.classList.toggle('drawing', drawingOn);
+    if (!drawingOn) {
+      map.dragPan.enable();
+      map.touchZoomRotate.enable();
+      map.getSource('drawn')?.setData(empty);
+      return undefined;
+    }
+    map.dragPan.disable();
+    map.touchZoomRotate.disable();
+    let current = null;
+    const show = () => {
+      const d = drawRef.current;
+      if (!d) return;
+      map.getSource('drawn')?.setData(strokesData(current ? [...d.strokes, current] : d.strokes));
+    };
+    const begin = (e) => {
+      if (e.points && e.points.length > 1) return;
+      e.preventDefault();
+      current = { kind: drawRef.current?.kind || 'prefer', points: [[e.lngLat.lng, e.lngLat.lat]] };
+      show();
+    };
+    const move = (e) => {
+      if (!current) return;
+      const p = [e.lngLat.lng, e.lngLat.lat];
+      const last = current.points.at(-1);
+      // Skip points closer than ~4 m to keep strokes light.
+      if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) < 0.00004) return;
+      current.points.push(p);
+      show();
+    };
+    const end = () => {
+      if (!current) return;
+      const done = current;
+      current = null;
+      if (done.points.length > 1) drawRef.current?.onStroke(done);
+      else show();
+    };
+    map.on('mousedown', begin);
+    map.on('touchstart', begin);
+    map.on('mousemove', move);
+    map.on('touchmove', move);
+    map.on('mouseup', end);
+    map.on('touchend', end);
+    return () => {
+      map.off('mousedown', begin);
+      map.off('touchstart', begin);
+      map.off('mousemove', move);
+      map.off('touchmove', move);
+      map.off('mouseup', end);
+      map.off('touchend', end);
+    };
+  }, [drawingOn]);
+
+  // Redraw finished strokes when they change (undo, clear, new stroke).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !drawing) return;
+    const go = () => map.getSource('drawn')?.setData(strokesData(drawing.strokes));
+    if (readyRef.current) go();
+    else map.once('am-ready', go);
+  }, [drawing]);
 
   // Crosshair while choosing a destination on the map.
   useEffect(() => {
@@ -246,7 +354,7 @@ export default function MapView({
       }
       const node = m.getElement();
       const showLabel = labelIds?.has(r.id) || r.id === selectedId;
-      node.innerHTML = `${showLabel ? `<span class="pin-label">${r.id === selectedId ? info.label : 'Reported danger'}</span>` : ''}<span class="report-dot">${WARN_SVG}</span>`;
+      node.innerHTML = `${showLabel ? `<span class="pin-label">${r.id === selectedId ? info.label : 'Reported danger'}</span>` : ''}<span class="report-dot">${groupIconMarkup(groupOf(r.category))}</span>`;
       node.classList.toggle('selected', r.id === selectedId);
       node.classList.toggle('urgent', r.severity >= 3);
       node.classList.toggle('official', Boolean(r.official));

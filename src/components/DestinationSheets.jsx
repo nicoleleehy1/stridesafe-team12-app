@@ -8,7 +8,7 @@ import { fmtDistance, shortStreet } from '../lib/format.js';
 import { haversine } from '../lib/geo.js';
 import { recentPlaces, searchPlaces } from '../lib/geocode.js';
 import { Btn } from './Chrome.jsx';
-import { IconLocate } from './Icons.jsx';
+import { IconLocate, IconUndo } from './Icons.jsx';
 
 const detail = (p) => [p.where, p.distanceM != null ? fmtDistance(p.distanceM) : null].filter(Boolean).join(', ');
 
@@ -125,7 +125,7 @@ function safetyLine(o) {
 }
 
 /* 12 · Compare routes */
-export function CompareRoutesSheet({ place, compare, selected, onSelect, onStart, onChange, onRecenter }) {
+export function CompareRoutesSheet({ place, compare, selected, onSelect, onStart, onChange, onDraw, onRecenter }) {
   const { options, state } = compare;
   return (
     <>
@@ -158,9 +158,48 @@ export function CompareRoutesSheet({ place, compare, selected, onSelect, onStart
         </div>
         <div className="dest-actions">
           <Btn onClick={onStart} disabled={state === 'loading'}>Start walk</Btn>
+          {onDraw && <Btn kind="secondary" onClick={onDraw}>Draw your own route</Btn>}
           <Btn kind="link" onClick={onChange}>Change destination</Btn>
         </div>
       </section>
     </>
+  );
+}
+
+/* Draw your own route: trace streets to walk, or mark blocked ones. */
+export function DrawHintBar({ kind, onCancel }) {
+  return (
+    <div className="dest-query pick-hint" role="status">
+      <span className="dest-input">
+        {kind === 'avoid' ? 'Trace a street that’s blocked or that you’d rather skip' : 'Trace the streets you want to walk with your finger'}
+      </span>
+      <button className="dest-icon" onClick={onCancel} aria-label="Stop drawing"><img src={iconX} width={22} height={22} alt="" /></button>
+    </div>
+  );
+}
+
+export function DrawRouteSheet({ kind, onKind, count, onUndo, onClear, onMake, busy, error, onCancel }) {
+  return (
+    <section className="sheet draw-sheet" role="dialog" aria-label="Draw your route">
+      <h2>Draw your route</h2>
+      <div className="seg draw-kinds" role="radiogroup" aria-label="What you’re drawing">
+        <button role="radio" aria-checked={kind === 'prefer'} className={`chip ${kind === 'prefer' ? 'on' : ''}`} onClick={() => onKind('prefer')}>
+          <span className="swatch prefer" /> Go this way
+        </button>
+        <button role="radio" aria-checked={kind === 'avoid'} className={`chip ${kind === 'avoid' ? 'on' : ''}`} onClick={() => onKind('avoid')}>
+          <span className="swatch avoid" /> Blocked
+        </button>
+      </div>
+      <div className="draw-tools">
+        <button className="btn link" onClick={onUndo} disabled={!count}><IconUndo width={18} height={18} /> Undo</button>
+        <button className="btn link" onClick={onClear} disabled={!count}>Clear all</button>
+        <span className="cap">{count ? `${count} line${count === 1 ? '' : 's'} drawn` : 'Nothing drawn yet'}</span>
+      </div>
+      {error && <p className="warn">{error}</p>}
+      <div className="actions">
+        <Btn onClick={onMake} disabled={!count || busy}>{busy ? 'Building your route…' : 'Make my route'}</Btn>
+        <Btn kind="link" onClick={onCancel}>Cancel</Btn>
+      </div>
+    </section>
   );
 }

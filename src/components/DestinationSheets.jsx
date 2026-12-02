@@ -119,9 +119,9 @@ export function PickOnMapBar({ onCancel }) {
   );
 }
 
+// Plain-language reasons from the scoring plan; never a raw score.
 function safetyLine(o) {
-  if (o.onRoute === 0) return 'no reports on route';
-  return `${o.onRoute} report${o.onRoute === 1 ? '' : 's'} on route`;
+  return o.reasons?.length ? o.reasons.join(', ') : 'no reported issues';
 }
 
 /* 12 · Compare routes */
@@ -149,8 +149,8 @@ export function CompareRoutesSheet({ place, compare, selected, onSelect, onStart
                 <span className="route-sub">
                   {o.via ? `Via ${shortStreet(o.via)}` : 'Walking route'}
                   {o.tags.length ? ` · ${o.tags.join(' · ')}` : ''}
-                  {` · ${safetyLine(o)}`}
                 </span>
+                <span className="route-sub">{safetyLine(o)}</span>
               </button>
             ))}
           </div>

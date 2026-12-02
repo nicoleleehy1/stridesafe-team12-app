@@ -1,15 +1,17 @@
 // Figma 12 · Compare routes. Fetches the walking alternatives to a new
 // destination, adds a route that avoids strong hazard zones on the fastest one
-// (same score gate as feature 01), and scores each against the live reports.
+// (same score gate as feature 01), and scores each with the safety scoring
+// plan (routeRisk.js). Routes over the detour cap (1.2× by default) are
+// dropped, but the direct route is always shown so the walker can choose.
 import { useEffect, useMemo, useState } from 'react';
-import { fallbackMerge, ON_ROUTE_M, reportScore, reportsNearRoute, REROUTE_THRESHOLD, scoreZone } from './hazards.js';
+import { fallbackMerge, ON_ROUTE_M, reportsNearRoute, REROUTE_THRESHOLD, scoreZone } from './hazards.js';
+import { routeRisk } from './routeRisk.js';
 import { getRouteOptions, getWalkingRoute, sameRoute, straightLineRoute, viaStreet } from './routing.js';
 import { logFailure } from './store.js';
 
 export function scoreRoute(route, reports, now = Date.now()) {
   const near = reportsNearRoute(reports, route.coords);
-  const on = near.filter((r) => r.distanceM <= ON_ROUTE_M);
-  return { near, onRoute: on.length, hazard: on.reduce((s, r) => s + reportScore(r, now), 0) };
+  return { near, onRoute: near.filter((r) => r.distanceM <= ON_ROUTE_M).length };
 }
 
 export function strongZones(near, now = Date.now()) {
@@ -17,29 +19,39 @@ export function strongZones(near, now = Date.now()) {
   return fallbackMerge(near, now).zones.filter((z) => scoreZone(z, byId, now) >= REROUTE_THRESHOLD);
 }
 
-// Label and order options: fastest first, then by hazard.
-export function describeOptions(routes, reports, now = Date.now()) {
+// Score, label and cap the options. ctx = { signals, dark, maxDetourPct, now }.
+export function describeOptions(routes, reports, ctx = {}) {
   if (!routes.length) return [];
+  const { signals = [], dark = true, maxDetourPct = 20, now = Date.now() } = ctx;
   const fastest = Math.min(...routes.map((r) => r.durationMin));
-  const scored = routes.map((route, i) => ({ id: `opt-${i}`, route, ...scoreRoute(route, reports, now), avoids: route.avoids || 0 }));
-  const unique = routes.filter((r) => r.durationMin === fastest).length === 1;
-  return scored.map((o) => {
+  const cap = Math.ceil(fastest * (1 + maxDetourPct / 100));
+  const kept = routes.filter((r) => r.durationMin === fastest || r.durationMin <= cap);
+  const unique = kept.filter((r) => r.durationMin === fastest).length === 1;
+  return kept.map((route, i) => {
     const tags = [];
-    if (unique && o.route.durationMin === fastest) tags.push('fastest');
-    if (o.route.approximate) tags.push('approximate');
-    return { ...o, via: viaStreet(o.route, routes.filter((r) => r !== o.route)), tags };
+    if (unique && route.durationMin === fastest) tags.push('fastest');
+    if (route.approximate) tags.push('approximate');
+    return {
+      id: `opt-${routes.indexOf(route)}`,
+      route,
+      ...scoreRoute(route, reports, now),
+      ...routeRisk(route, reports, signals, { now, dark }),
+      avoids: route.avoids || 0,
+      via: viaStreet(route, kept.filter((_, j) => j !== i)),
+      tags,
+    };
   });
 }
 
-// Pick the default: lowest hazard unless it costs more than maxDetourPct.
-export function defaultOption(options, maxDetourPct = 40) {
+// Default pick: the lowest plan score (options are already within the cap);
+// a near-tie goes to the faster route.
+export function defaultOption(options) {
   if (!options.length) return null;
-  const fastest = options.reduce((a, b) => (b.route.durationMin < a.route.durationMin ? b : a));
-  const ok = options.filter((o) => o.route.durationMin <= Math.ceil(fastest.route.durationMin * (1 + maxDetourPct / 100)));
-  return ok.reduce((a, b) => (b.hazard < a.hazard - 0.5 ? b : a), fastest).id;
+  const byTime = [...options].sort((a, b) => a.route.durationMin - b.route.durationMin);
+  return byTime.reduce((best, o) => (o.risk < best.risk - 0.02 ? o : best), byTime[0]).id;
 }
 
-export function useRouteOptions(from, to, reports) {
+export function useRouteOptions(from, to, reports, ctx = {}) {
   const [routes, setRoutes] = useState([]);
   const [state, setState] = useState('idle');
 
@@ -84,6 +96,7 @@ export function useRouteOptions(from, to, reports) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from?.[0], from?.[1], to?.[0], to?.[1]]);
 
-  const options = useMemo(() => describeOptions(routes, reports), [routes, reports]);
+  const { signals, dark, maxDetourPct } = ctx;
+  const options = useMemo(() => describeOptions(routes, reports, { signals, dark, maxDetourPct }), [routes, reports, signals, dark, maxDetourPct]);
   return { options, state };
 }

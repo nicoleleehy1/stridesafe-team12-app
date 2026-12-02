@@ -14,6 +14,7 @@ import { NEAR_ROUTE_M, ON_ROUTE_M } from './lib/hazards.js';
 import { distanceToLine, haversine } from './lib/geo.js';
 import { rememberPlace, reversePlace, SF_BBOX } from './lib/geocode.js';
 import { useOfficialReports } from './lib/officialReports.js';
+import { isDark } from './lib/sun.js';
 import { defaultOption, useRouteOptions } from './lib/useRouteOptions.js';
 import { nextManeuver, streetNear } from './lib/format.js';
 import { resizeImage, speak } from './lib/media.js';
@@ -49,25 +50,34 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const reports = useMemo(() => activeReports(allReports), [allReports, tick]);
 
-  const route = useAdaptiveRoute(commute, reports);
+  // Scoring plan: lighting only matters after sunset (dark_s is 0 by day).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const dark = useMemo(() => isDark(new Date(), commute.start.coord), [tick, commute]);
+  const scoringReports = useMemo(
+    () => (dark ? reports : reports.filter((r) => categoryInfo(r.category).family !== 'lighting')),
+    [reports, dark],
+  );
+  const route = useAdaptiveRoute(commute, scoringReports);
 
   /* ---------- Figma 11 / 12: find a destination, compare routes ---------- */
   // find = null | { step: 'search' | 'pick' | 'compare', query, start, place, selected }
   const [find, setFind] = useState(null);
   const [pendingStart, setPendingStart] = useState(false);
-  const compare = useRouteOptions(find?.step === 'compare' ? find.start.coord : null, find?.step === 'compare' ? find.place.coord : null, reports);
-  const selectedOption = compare.options.find((o) => o.id === find?.selected) || null;
-  useEffect(() => {
-    if (find?.step === 'compare' && !find.selected && compare.options.length) {
-      setFind((f) => f && { ...f, selected: defaultOption(compare.options, settings.maxDetourPct) });
-    }
-  }, [find, compare.options, settings.maxDetourPct]);
-
   // Live DataSF reports around the current walk and any destination being compared.
   const official = useOfficialReports(
     [route.usual?.coords, find?.place ? [find.start.coord, find.place.coord] : null],
     { enabled: settings.cityData !== false },
   );
+  const compare = useRouteOptions(find?.step === 'compare' ? find.start.coord : null, find?.step === 'compare' ? find.place.coord : null, scoringReports, {
+    signals: official.signals, dark, maxDetourPct: settings.maxDetourPct,
+  });
+  const selectedOption = compare.options.find((o) => o.id === find?.selected) || null;
+  useEffect(() => {
+    if (find?.step === 'compare' && !find.selected && compare.options.length) {
+      setFind((f) => f && { ...f, selected: defaultOption(compare.options) });
+    }
+  }, [find, compare.options]);
+
   const walk = useWalk(route.active?.coords, { demo: settings.demoWalk });
 
   // sheet = an explicit screen the user opened; null shows the default for the mode.
@@ -344,7 +354,7 @@ export default function App() {
     content = (
       <CompareRoutesSheet
         place={find.place}
-        compare={{ ...compare, sourcesNote: officialNote(official) }}
+        compare={{ ...compare, sourcesNote: officialNote(official, dark) }}
         selected={find.selected}
         onSelect={(id) => setFind((f) => ({ ...f, selected: id }))}
         onStart={startFromCompare}
@@ -516,9 +526,9 @@ export default function App() {
   );
 }
 
-function officialNote(official) {
-  if (official.state === 'error') return 'City data (DataSF) is unreachable right now: comparing community reports only.';
+function officialNote(official, dark) {
+  if (official.state === 'error') return 'City data (DataSF) is unreachable right now: comparing walker reports only.';
   if (!official.fetchedAt) return 'Loading city data from DataSF…';
   const mins = Math.round((Date.now() - official.fetchedAt) / 60000);
-  return `Includes live SFPD calls and open 311 cases from DataSF · updated ${mins < 1 ? 'just now' : `${mins} min ago`}`;
+  return `Scored on streetlight outages${dark ? '' : ' (after sunset)'}, closures, walker reports and police data from DataSF · updated ${mins < 1 ? 'just now' : `${mins} min ago`}`;
 }

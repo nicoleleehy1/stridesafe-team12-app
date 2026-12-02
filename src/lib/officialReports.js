@@ -1,4 +1,4 @@
-// Live DataSF reports (SFPD dispatched calls + open 311 street cases) around
+// Live DataSF data (sources from the safety scoring plan) around
 // the routes on screen. They are merged into the report store so scoring,
 // the map, Nearby and "Still there?" treat them like community reports, while
 // keeping a walker's own votes when the data refreshes.
@@ -39,10 +39,12 @@ export function bboxKey(coordsList) {
   return [r(minLng - PAD_DEG), r(minLat - PAD_DEG), r(maxLng + PAD_DEG), r(maxLat + PAD_DEG)].join(',');
 }
 
-// coordsList: route coordinate arrays to cover. Returns the latest status.
+// coordsList: route coordinate arrays to cover. Returns the latest status,
+// including `signals` (person-directed incidents, 48 h dispatch + 90 days of
+// reports) that feed the route score but are never drawn as pins.
 export function useOfficialReports(coordsList, { enabled = true } = {}) {
   const key = enabled ? bboxKey(coordsList) : null;
-  const [status, setStatus] = useState({ state: 'idle', sources: [], fetchedAt: null, count: 0 });
+  const [status, setStatus] = useState({ state: 'idle', sources: [], signals: [], fetchedAt: null, count: 0 });
   const lastKey = useRef(null);
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export function useOfficialReports(coordsList, { enabled = true } = {}) {
           }
         }
         lastKey.current = key;
-        setStatus({ state: 'ready', sources: data.sources || [], fetchedAt: data.fetchedAt, count: (data.reports || []).length });
+        setStatus({ state: 'ready', sources: data.sources || [], signals: data.signals || [], fetchedAt: data.fetchedAt, count: (data.reports || []).length });
       } catch (err) {
         if (cancelled) return;
         logFailure({ callType: 'DataSF', whatWasWrong: err.message, howUiHandled: 'Routing uses community reports only until the next refresh.' });

@@ -144,9 +144,14 @@ export const settingsStore = createStore('am_settings_v1', () => ({
   voice: true,
   sensitivity: 0.5, // 0 = only very loud sounds, 1 = sensitive
   demoWalk: true,
-  maxDetourPct: 40,
+  maxDetourPct: 20, // scoring plan: cap detours at 1.2× the direct walk
   listenPref: null, // null = not asked yet, 'on', 'off'
 }));
+
+// One-time move from the old 40% default to the plan's 1.2× cap.
+if (!settingsStore.get().detourPlanCap) {
+  settingsStore.set((s) => ({ ...s, maxDetourPct: s.maxDetourPct === 40 ? 20 : s.maxDetourPct, detourPlanCap: true }));
+}
 
 export function resetAll() {
   reportStore.reset();

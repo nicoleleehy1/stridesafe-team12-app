@@ -7,13 +7,14 @@ Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, *
 - [ ] Deploy to Vercel and open it on a phone; check camera, mic and GPS permissions on iOS Safari and Android Chrome
 - [ ] Tune the loudness threshold with earbud mics during a real walk
 - [ ] Confirm the model choices against the list the course enables for the final project, and record the reasons in `docs/decisions.md`
-- [ ] Check the build against the Figma "Adaptive Map – Draft Versions" page once file access works, and adjust spacing and copy
+- [x] Restyle to Figma "Walking safety · Frame 3 style"
+- [ ] Remaining Frame 3 screens: 11 Find a destination, 12 Compare routes, 13 Edit your commute (with weekday chips), 14 Location is off, 16 Report saved offline, 17 Location uncertain, 18 Off route
+- [ ] Optional "Send to Berkeley/SF 311" toggle on Review report (design 07)
 
 ## Next (Sat 5 – Mon 7 Dec)
 - [ ] Shared backend: move reports from `localStorage` to Supabase Postgres + PostGIS (`supabase/schema.sql`), with Realtime so walkers see each other's reports
 - [ ] Hosted TTS model for spoken alerts, keeping browser speech as the fallback, so the 4th model call counts as a speech-output modality
 - [ ] Optional on-device YAMNet pre-filter (TensorFlow.js) to skip model calls on obvious non-events
-- [ ] Commute setup screen: choose the work entrance and transit stop, reverse direction, set shift times
 - [ ] Offline queue: posts made while offline are marked pending until the server acknowledges them
 - [ ] Copy the real failure-log entries from user tests into `docs/failure-log.md` for the write-up
 - [ ] User test on a real walk with 2–3 night-shift workers, then fix the top issues

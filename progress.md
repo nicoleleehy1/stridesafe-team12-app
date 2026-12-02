@@ -1,14 +1,22 @@
 # Progress
 
-Last updated: 2026-12-02
+Last updated: 2026-12-02 (Frame 3 restyle)
 
 ## Done
+
+### UI restyle to Figma "Walking safety · Frame 3 style" (2026-12-02)
+- [x] Design tokens from the Figma variables: accent `#ffb21a`, ink `#1a1814`, muted `#5b5b5b`, bg `#f0f0f0`, border `#cecece`, Inter
+- [x] Grey 3D map (light blocks, light streets), amber safer route, grey usual route, "Reported danger" and "Safer route" map labels; the map turns so the walk runs bottom to top
+- [x] Chrome: "Where to?" pill, Main / Alerts / Nearby rail, outlined round buttons, Map / Report / Profile nav
+- [x] Screens built from the frames: 01 Your usual walk, 02 Sound permission, 03/05 Walking + turn card ("POWELL STREET · Right in 0.6 mi" from Valhalla maneuvers), 04 Detour suggestion, 06 Sound report, 07 Review report, 08 What did you notice?, 09 Still there? (auto-prompted within 45 m of an older report), 10 Walk activity, 15 Microphone is off, 19 Report posted (with undo), Nearby alerts page, arrival
+- [x] Report places named from OpenStreetMap reverse geocoding (cached, 1 request/s), with a route-based fallback
+- [x] Walk activity log (posted, route updated, sound dismissed, confirmations); AI calls and failure log are one tap away from it
 
 ### Foundation
 - [x] React + Vite mobile web app scaffold, PWA manifest, Adaptive Map palette (`#20352b`, `#dafa63`, `#c3cdc4`, `#fafcf4`)
 - [x] `/api` serverless functions (Vercel Web-standard `POST(request)` handlers) with a Vite dev middleware, so `npm run dev` serves them locally
 - [x] Shared OpenRouter helper: key stays on the server, usage cost is reported, timeouts, JSON parsing, person-description post-filter
-- [x] Map screen from the Figma drafts: 3D sage buildings, lime route with dark casing, progress pill ("N minutes until destination"), Route / Alerts / Nearby rail, Map / Report / Activity nav, round settings / mic / recenter buttons
+- [x] First map screen from the earlier design package (replaced by the Frame 3 restyle above)
 - [x] Report store with seeded SF demo data, expiry by category, "Still there" (resets expiry) and "Cleared" votes, locations rounded to ~20 m
 - [x] Cost ledger + visible running cost; failure log with "what went wrong / how the UI handled it"
 - [x] Demo walk (10× along the active route) and real-GPS mode; arrival detection
@@ -40,7 +48,8 @@ Last updated: 2026-12-02
 - [x] Failure path keeps the photo and offers "Describe it myself"; a "no hazard" result is flagged for the user
 
 ## Verified
-- `npm run build` passes; `npm test` passes 10/10
+- `npm run build` passes; `npm test` passes 13/13
+- Frame 3 screens checked in the browser at 393×852: usual walk, detour suggestion, take detour, sound permission, walking + turn card, report chooser, what did you notice, review, report posted, nearby alerts
 - In the browser at 402×874: map renders, seeded reports trigger the "Safer route available" card (fallback path without a key), accepting switches the route, demo walk progresses, a manual report posts and triggers a recheck
 - API endpoints respond correctly locally, including a clean `nokey` error
 

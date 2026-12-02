@@ -49,7 +49,8 @@ Import the repo in Vercel. It auto-detects Vite, and the files in `/api` become 
 ## Stack
 
 - React 19 + Vite, as a mobile web app (PWA manifest)
-- MapLibre GL with OpenFreeMap vector tiles (no key), restyled to the Figma palette with 3D buildings
+- MapLibre GL with OpenFreeMap vector tiles (no key), restyled to the Figma "Walking safety · Frame 3 style" page (grey 3D map, amber `#ffb21a` accent, Inter)
+- OpenStreetMap Nominatim reverse geocoding for report street names (cached, throttled)
 - Valhalla public routing server (`pedestrian` costing with `exclude_polygons`)
 - OpenRouter for model calls: Gemini 2.5 Flash for audio and vision, Flash-Lite for the merger
 - Browser `speechSynthesis` for spoken alerts and Web Speech recognition for "yes / no"

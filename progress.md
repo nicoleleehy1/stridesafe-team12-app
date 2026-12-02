@@ -61,6 +61,7 @@ Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 - [x] Failure path keeps the photo and offers "Describe it myself"; a "no hazard" result is flagged for the user
 
 ## Verified
+- Live model calls with the OpenRouter key (2026-12-02): report merger (gemini-2.5-flash-lite, ~1 s, $0.0001), photo analysis and audio analysis (gemini-3.8-flash, 3–4 s, $0.001–0.002). gemini-2.5-flash was retired on OpenRouter, so audio and vision moved to gemini-3.8-flash
 - `npm run build` passes; `npm test` passes 24/24
 - Destination flow checked in the browser at 393×852: search "Zuni Cafe" → compare (Van Ness vs Franklin, live report counts) → pick Franklin → Start walk turns onto Franklin St; reload keeps the destination; Choose on map names the tapped address
 - `/api/datasf` returns live SFPD calls and 311 cases for the demo area
@@ -70,5 +71,4 @@ Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 
 ## Not verified yet
 - Score tuning with 3+ users (the plan's weights are starting points), and the neighborhood check from the plan's bias section (Mission, Tenderloin, Sunset)
-- **Live model calls.** No OpenRouter key is configured on this machine yet. Add `OPENROUTER_API_KEY` to `.env.local` and try a photo, an audio clip, and a fresh page load (merger).
 - On-device testing (iOS Safari mic and camera permissions, earbud mic levels)

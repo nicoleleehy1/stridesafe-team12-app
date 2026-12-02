@@ -61,10 +61,19 @@ Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 - [x] Shared draft review: edit category, severity, title and details; AI label plus confidence; edits are marked "edited by reporter"
 - [x] Failure path keeps the photo and offers "Describe it myself"; a "no hazard" result is flagged for the user
 
+### Map, alerts and drawn routes (2026-12-02)
+- [x] Normal route (no detour) drawn in light yellow `#FFEDC2`; detours and safer routes stay amber
+- [x] Alerts grouped into six types (Police and emergency, Noise and crowds, Dark streets, Street work and closures, Sidewalk hazards, Other), each with a stroke icon; emoji removed
+- [x] Nearby alerts: "Recent news" (last 24 h, newest first) and "All alerts" (grouped by type, nearest first)
+- [x] Every alert sheet shows its source; DataSF alerts link out to the dataset page on data.sf.gov
+- [x] Draw your own route: trace "Go this way" and "Blocked" lines on the map; the router passes through the first and stays out of a corridor around the second (Valhalla limits: 10 locations, 100 polygon vertices). The drawn route joins Compare routes, scored like the others and exempt from the detour cap
+- [x] Settings is a full screen; "·" separators removed from the UI
+
 ## Verified
+- Drawn route, groups, Nearby tabs and source links (2026-12-02) at 375×812: a "Go this way" line along Polk and a "Blocked" line on Van Ness produced a 23 min route via Polk; Nearby tabs and the DataSF link (data.sf.gov/d/8x25-yybr) work
 - Bottom sheets (2026-12-02): every sheet is full width and takes the nav bar's place; tapping the dimmed map closes it (the usual walk and a pre-walk detour offer tuck away instead, and the Map tab brings them back). A detour offer mid-walk still needs an answer. Checked at 375×812.
 - Live model calls with the OpenRouter key (2026-12-02): report merger (gemini-2.5-flash-lite, ~1 s, $0.0001), photo analysis and audio analysis (gemini-3.8-flash, 3–4 s, $0.001–0.002). gemini-2.5-flash was retired on OpenRouter, so audio and vision moved to gemini-3.8-flash
-- `npm run build` passes; `npm test` passes 24/24
+- `npm run build` passes; `npm test` passes 28/28
 - Destination flow checked in the browser at 393×852: search "Zuni Cafe" → compare (Van Ness vs Franklin, live report counts) → pick Franklin → Start walk turns onto Franklin St; reload keeps the destination; Choose on map names the tapped address
 - `/api/datasf` returns live SFPD calls and 311 cases for the demo area
 - Frame 3 screens checked in the browser at 393×852: usual walk, detour suggestion, take detour, sound permission, walking + turn card, report chooser, what did you notice, review, report posted, nearby alerts

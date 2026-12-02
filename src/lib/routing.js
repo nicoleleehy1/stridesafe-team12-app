@@ -1,0 +1,66 @@
+// Walking directions from the public Valhalla server (OpenStreetMap data).
+// Hazard zones are passed as exclude_polygons so the router avoids them.
+import { circlePolygon, decodePolyline, distanceToLine, haversine } from './geo.js';
+
+const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route';
+
+export class RoutingError extends Error {}
+
+export async function getWalkingRoute(from, to, avoidZones = [], { timeoutMs = 10000 } = {}) {
+  const body = {
+    locations: [
+      { lon: from[0], lat: from[1] },
+      { lon: to[0], lat: to[1] },
+    ],
+    costing: 'pedestrian',
+    directions_options: { units: 'kilometers' },
+    exclude_polygons: avoidZones.map((z) => circlePolygon([z.center.lng, z.center.lat], Math.max(70, z.radiusM), 12)),
+  };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(VALHALLA_URL, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.trip) throw new RoutingError(data?.error || `Routing failed (${res.status})`);
+    const leg = data.trip.legs[0];
+    const streets = [];
+    for (const m of leg.maneuvers || []) {
+      for (const s of m.street_names || []) {
+        if (!/^(the )?(walkway|crosswalk|sidewalk|footway|steps|path)$/i.test(s) && !/^(US|CA|I) ?-?\d+/.test(s) && !streets.includes(s)) streets.push(s);
+      }
+    }
+    return {
+      coords: decodePolyline(leg.shape),
+      durationMin: Math.max(1, Math.round(data.trip.summary.time / 60)),
+      distanceM: Math.round(data.trip.summary.length * 1000),
+      streets: streets.slice(0, 4),
+      maneuvers: (leg.maneuvers || []).map((m) => m.instruction),
+    };
+  } catch (err) {
+    if (err instanceof RoutingError) throw err;
+    throw new RoutingError(err.name === 'AbortError' ? 'Routing timed out' : err.message);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Offline / failure fallback: a straight walking line so the map is never empty.
+export function straightLineRoute(from, to) {
+  const d = haversine(from, to);
+  return { coords: [from, to], durationMin: Math.max(1, Math.round((d * 1.3) / 80)), distanceM: Math.round(d), streets: [], maneuvers: [], approximate: true };
+}
+
+// Two routes are "the same" if nearly all of one lies within 30 m of the
+// other. (Length alone is misleading: a parallel street can be equally long.)
+export function sameRoute(a, b) {
+  if (!a || !b) return false;
+  const pts = b.coords;
+  if (!pts.length) return true;
+  const off = pts.filter((p) => distanceToLine(p, a.coords) > 30).length;
+  return off / pts.length < 0.08;
+}

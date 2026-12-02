@@ -30,16 +30,14 @@ export async function getWalkingRoute(from, to, avoidZones = [], { timeoutMs = 1
     const leg = data.trip.legs[0];
     const streets = [];
     for (const m of leg.maneuvers || []) {
-      for (const s of m.street_names || []) {
-        if (!/^(the )?(walkway|crosswalk|sidewalk|footway|steps|path)$/i.test(s) && !/^(US|CA|I) ?-?\d+/.test(s) && !streets.includes(s)) streets.push(s);
-      }
+      for (const s of namedStreets(m.street_names)) if (!streets.includes(s)) streets.push(s);
     }
     return {
       coords: decodePolyline(leg.shape),
       durationMin: Math.max(1, Math.round(data.trip.summary.time / 60)),
       distanceM: Math.round(data.trip.summary.length * 1000),
       streets: streets.slice(0, 4),
-      maneuvers: (leg.maneuvers || []).map((m) => m.instruction),
+      maneuvers: simplifyManeuvers(leg.maneuvers || []),
     };
   } catch (err) {
     if (err instanceof RoutingError) throw err;
@@ -49,10 +47,38 @@ export async function getWalkingRoute(from, to, avoidZones = [], { timeoutMs = 1
   }
 }
 
+const GENERIC = /^(the )?(walkway|crosswalk|sidewalk|footway|steps|path|service road)$/i;
+
+export function namedStreets(names = []) {
+  return names.filter((n) => !GENERIC.test(n) && !/^(US|CA|I) ?-?\d+/.test(n));
+}
+
+// Valhalla maneuver types -> arrow direction for the turn card.
+function turnOf(type) {
+  if ([9, 10, 11, 12].includes(type)) return 'right';
+  if ([13, 14, 15, 16].includes(type)) return 'left';
+  if ([4, 5, 6].includes(type)) return 'arrive';
+  return 'straight';
+}
+
+// Pedestrian routes are full of "turn onto the walkway" steps. Keep only the
+// maneuvers that move onto a named street (plus arrival) for the turn card.
+export function simplifyManeuvers(maneuvers) {
+  const out = [];
+  for (const m of maneuvers) {
+    const named = namedStreets(m.street_names);
+    const turn = turnOf(m.type);
+    if (turn === 'arrive' || (named.length && named[0] !== out.at(-1)?.street)) {
+      out.push({ beginIdx: m.begin_shape_index, street: named[0] || '', turn, instruction: m.instruction });
+    }
+  }
+  return out;
+}
+
 // Offline / failure fallback: a straight walking line so the map is never empty.
 export function straightLineRoute(from, to) {
   const d = haversine(from, to);
-  return { coords: [from, to], durationMin: Math.max(1, Math.round((d * 1.3) / 80)), distanceM: Math.round(d), streets: [], maneuvers: [], approximate: true };
+  return { coords: [from, to], durationMin: Math.max(1, Math.round((d * 1.3) / 80)), distanceM: Math.round(d), streets: [], maneuvers: [{ beginIdx: 1, street: '', turn: 'arrive', instruction: 'Arrive' }], approximate: true };
 }
 
 // Two routes are "the same" if nearly all of one lies within 30 m of the

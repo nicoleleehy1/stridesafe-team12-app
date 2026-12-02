@@ -59,12 +59,15 @@ export function useWalk(routeCoords, { demo }) {
 
   let progress = 0;
   let minutesLeft = null;
+  let alongM = 0;
+  let remainingM = 0;
   if (routeCoords?.length) {
     const total = lineLength(routeCoords);
-    const done = pos ? Math.min(total, progressAlong(routeCoords, pos)) : 0;
-    progress = total ? done / total : 0;
-    minutesLeft = Math.max(0, Math.ceil((total - done) / WALK_M_PER_MIN));
+    alongM = pos ? Math.min(total, progressAlong(routeCoords, pos)) : 0;
+    remainingM = total - alongM;
+    progress = total ? alongM / total : 0;
+    minutesLeft = Math.max(0, Math.ceil(remainingM / WALK_M_PER_MIN));
   }
   const arrived = progress > 0.98;
-  return { active, pos, start, stop, progress, minutesLeft, arrived, gpsError };
+  return { active, pos, start, stop, progress, minutesLeft, alongM, remainingM, arrived, gpsError };
 }

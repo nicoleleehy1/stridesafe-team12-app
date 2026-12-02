@@ -1,67 +1,80 @@
-// DataSF (Socrata) sources and how each record becomes an "official" report
-// with the same shape as a community report. Pure functions, so they are
-// unit-tested without the network.
+// DataSF (Socrata) sources from the "SF Safety Data, Scoring Plan & Citizen
+// Comparison" research (30 Nov 2026), and how each record becomes either an
+// official report (a pin that feeds live rerouting) or an incident signal
+// (feeds the route score only, never drawn on the map). Pure functions, so
+// they are unit-tested without the network.
 //
-// Sources (data.sf.gov):
-//   gnap-fj3t  Law Enforcement Dispatched Calls for Service: Real-Time (rolling ~48 h)
-//   vw6y-z8j6  311 Cases (open street conditions)
-//
-// Call types that describe a *person* rather than a street condition
-// (suspicious person, homeless complaint, sit/lie, mentally disturbed, ...)
-// and domestic (DV) or indoor calls are excluded on purpose: the app reports
-// conditions and events, never people.
+// Plan terms -> sources:
+//   incidents_s  SFPD dispatched calls, real-time (gnap-fj3t), last 48 h
+//                SFPD incident reports (wg3w-h783), last 90 days
+//                Person-directed only (assault, robbery, threats); never drug,
+//                warrant, traffic, "passing call", or calls about a person
+//                (suspicious person, homeless complaint, sit/lie).
+//   dark_s       311 Streetlights cases (vw6y-z8j6), still open
+//   closed_s     SFMTA temporary street closures (8x25-yybr), active now
+//                Public Works street-use permits (b6tj-gt35), active now,
+//                only types that occupy the sidewalk
+// 311 is used only for physical fixes, never for people or encampments.
 
 export const DATASF_BASE = 'https://data.sf.gov/resource';
 
+const H = 3600e3;
+const D = 24 * H;
+
 export const DISPATCH = {
   id: 'gnap-fj3t',
-  label: 'SFPD dispatched call',
-  windowHours: 3,
-  // call_type_final_desc -> [category, severity]
+  label: 'SFPD dispatched calls',
+  signalHours: 48, // incidents_s window
+  pinHours: 3, // shown as a live pin and counted by the reroute gate
+  // call_type_final_desc -> severity (all are person-directed)
   types: {
-    'SHOTS FIRED': ['emergency_activity', 3],
-    'SHOT SPOTTER': ['emergency_activity', 3],
-    SHOOTING: ['emergency_activity', 3],
-    STABBING: ['emergency_activity', 3],
-    'PERSON W/GUN': ['emergency_activity', 3],
-    'PERSON W/KNIFE': ['emergency_activity', 3],
-    'AGG ASSAULT / ADW': ['emergency_activity', 3],
-    'FIGHT W/WEAPONS': ['emergency_activity', 3],
-    EXPLOSION: ['emergency_activity', 3],
-    ROBBERY: ['emergency_activity', 2],
-    'STRONGARM ROBBERY': ['emergency_activity', 2],
-    'ASSAULT / BATTERY': ['emergency_activity', 2],
-    'SEXUAL ASSAULT ADULT': ['emergency_activity', 2],
-    'THREATS / HARASSMENT': ['emergency_activity', 2],
-    FIRE: ['emergency_activity', 2],
-    'FIGHT NO WEAPON': ['loud_disturbance', 2],
-    'PERSON SCREAMING': ['loud_disturbance', 1],
-    'NOISE NUISANCE': ['loud_disturbance', 1],
-    'TRAFFIC HAZARD': ['blocked_sidewalk', 1],
-    'BLOCKED SIDEWALK': ['blocked_sidewalk', 1],
-  },
-  titles: {
-    emergency_activity: 'Police call nearby',
-    loud_disturbance: 'Disturbance call',
-    blocked_sidewalk: 'Street hazard call',
+    'SHOTS FIRED': 3,
+    'SHOT SPOTTER': 3,
+    SHOOTING: 3,
+    STABBING: 3,
+    'PERSON W/GUN': 3,
+    'PERSON W/KNIFE': 3,
+    'AGG ASSAULT / ADW': 3,
+    'FIGHT W/WEAPONS': 3,
+    KIDNAPPING: 3,
+    ROBBERY: 2,
+    'STRONGARM ROBBERY': 2,
+    'ASSAULT / BATTERY': 2,
+    'SEXUAL ASSAULT ADULT': 2,
+    'THREATS / HARASSMENT': 2,
+    STALKING: 2,
+    'FIGHT NO WEAPON': 2,
   },
 };
 
-export const CASES_311 = {
+export const INCIDENTS = {
+  id: 'wg3w-h783',
+  label: 'SFPD incident reports',
+  days: 90,
+  categories: ['Assault', 'Robbery', 'Homicide', 'Sex Offense'],
+};
+
+export const LIGHTS_311 = {
   id: 'vw6y-z8j6',
-  label: 'SF 311 case',
-  windowDays: 7,
-  // service_name -> [category, severity, title]
-  types: {
-    Streetlights: ['broken_light', 1, 'Streetlight out (311)'],
-    'Blocked Street and Sidewalk': ['blocked_sidewalk', 1, 'Blocked sidewalk (311)'],
-    'Sidewalk and Curb': ['blocked_sidewalk', 1, 'Damaged sidewalk (311)'],
-    'Street Defect': ['debris', 1, 'Street defect (311)'],
-    Noise: ['loud_disturbance', 1, 'Noise complaint (311)'],
-  },
+  label: '311 streetlight cases',
+  days: 90, // open cases this recent; older open cases are often stale
+};
+
+export const CLOSURES = {
+  id: '8x25-yybr',
+  label: 'SFMTA street closures',
+  types: { 'Special Traffic Permit': ['construction', 'Street work'], 'Special Event': ['crowd', 'Street event'] },
+};
+
+export const PERMITS = {
+  id: 'b6tj-gt35',
+  label: 'Street-use permits',
+  // Permits that put something on the sidewalk (scaffolding, containers, work zones).
+  types: ['AddlStSpac', 'StreetSpace', 'Sidewalk', 'TempOccup', 'StrtImprov', 'StorCont', 'DebrisBox'],
 };
 
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const list = (xs) => xs.map(quote).join(',');
 
 // Socrata stores these timestamps as San Francisco local time without a zone.
 export function sfLocalIso(date) {
@@ -75,105 +88,192 @@ export function sfLocalIso(date) {
 }
 
 // Parse a Socrata floating SF-local timestamp back to epoch ms.
-export function parseSfLocal(s, now = new Date()) {
+export function parseSfLocal(s) {
   if (!s) return NaN;
-  const asUtc = Date.parse(`${s.slice(0, 19)}Z`);
-  // Offset between UTC and SF local at roughly that time (handles DST).
-  const offsetMs = Date.parse(`${sfLocalIso(new Date(asUtc))}Z`) - asUtc;
-  return Number.isFinite(asUtc) ? asUtc - offsetMs : NaN;
+  const asUtc = Date.parse(`${String(s).slice(0, 19)}Z`);
+  if (!Number.isFinite(asUtc)) return NaN;
+  const offsetMs = Date.parse(`${sfLocalIso(new Date(asUtc))}Z`) - asUtc; // handles DST
+  return asUtc - offsetMs;
 }
 
 // bbox = [minLng, minLat, maxLng, maxLat]
 const box = (field, [minLng, minLat, maxLng, maxLat]) => `within_box(${field}, ${maxLat}, ${minLng}, ${minLat}, ${maxLng})`;
+const since = (now, ms) => quote(sfLocalIso(new Date(now.getTime() - ms)));
 
 export function dispatchQuery(bbox, now = new Date()) {
-  const since = sfLocalIso(new Date(now.getTime() - DISPATCH.windowHours * 3600e3));
   return {
-    $select: 'id,cad_number,received_datetime,call_type_final_desc,intersection_name,intersection_point,priority_final,disposition',
+    $select: 'id,cad_number,received_datetime,call_type_final_desc,intersection_name,intersection_point',
     $where: [
-      `received_datetime > ${quote(since)}`,
+      `received_datetime > ${since(now, DISPATCH.signalHours * H)}`,
       'sensitive_call = false',
-      `call_type_final_desc in (${Object.keys(DISPATCH.types).map(quote).join(',')})`,
+      `call_type_final_desc in (${list(Object.keys(DISPATCH.types))})`,
       box('intersection_point', bbox),
     ].join(' AND '),
     $order: 'received_datetime DESC',
-    $limit: '200',
+    $limit: '500',
   };
 }
 
-export function cases311Query(bbox, now = new Date()) {
-  const since = sfLocalIso(new Date(now.getTime() - CASES_311.windowDays * 86400e3));
+export function incidentsQuery(bbox, now = new Date()) {
   return {
-    $select: 'service_request_id,requested_datetime,service_name,service_details,address,street,point_geom,status_description',
+    $select: 'incident_id,incident_datetime,incident_category,latitude,longitude',
     $where: [
-      `requested_datetime > ${quote(since)}`,
+      `incident_datetime > ${since(now, INCIDENTS.days * D)}`,
+      `incident_category in (${list(INCIDENTS.categories)})`,
+      box('point', bbox),
+    ].join(' AND '),
+    $order: 'incident_datetime DESC',
+    $limit: '2000',
+  };
+}
+
+export function lightsQuery(bbox, now = new Date()) {
+  return {
+    $select: 'service_request_id,requested_datetime,service_subtype,service_details,address,street,point_geom',
+    $where: [
+      `service_name = 'Streetlights'`,
       `status_description = 'Open'`,
-      `service_name in (${Object.keys(CASES_311.types).map(quote).join(',')})`,
+      `requested_datetime > ${since(now, LIGHTS_311.days * D)}`,
       box('point_geom', bbox),
     ].join(' AND '),
     $order: 'requested_datetime DESC',
+    $limit: '300',
+  };
+}
+
+export function closuresQuery(bbox, now = new Date()) {
+  const t = quote(sfLocalIso(now));
+  return {
+    $select: 'objectid,type,case_name,loc_desc,start_dt,end_dt,shape',
+    $where: [
+      `start_dt <= ${t}`,
+      `end_dt >= ${t}`,
+      `type in (${list(Object.keys(CLOSURES.types))})`,
+      box('shape', bbox),
+    ].join(' AND '),
+    $limit: '100',
+  };
+}
+
+export function permitsQuery(bbox, now = new Date()) {
+  const t = quote(sfLocalIso(now));
+  return {
+    // Only what the app needs: no contact names or phone numbers.
+    $select: 'unique_identifier,permit_type,streetname,cross_street_1,cross_street_2,permit_start_date,permit_end_date,the_geom',
+    $where: [
+      `permit_start_date <= ${t}`,
+      `permit_end_date >= ${t}`,
+      `permit_type in (${list(PERMITS.types)})`,
+      box('the_geom', bbox),
+    ].join(' AND '),
     $limit: '200',
   };
 }
 
 const titleCase = (s) => String(s || '').toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\s*\\\s*/g, ' & ');
+const pt = (g) => (Array.isArray(g?.coordinates) ? [Number(g.coordinates[0]), Number(g.coordinates[1])] : null);
 
-export function normalizeDispatch(row) {
-  const mapped = DISPATCH.types[row.call_type_final_desc];
-  const coord = row.intersection_point?.coordinates;
-  if (!mapped || !Array.isArray(coord)) return null;
-  const [category, severity] = mapped;
-  const createdAt = parseSfLocal(row.received_datetime);
-  if (!Number.isFinite(createdAt)) return null;
-  return {
-    id: `sfpd-${row.id || row.cad_number}`,
-    category,
-    severity,
-    source: 'datasf',
-    dataset: DISPATCH.id,
-    coord: [Number(coord[0]), Number(coord[1])],
-    title: DISPATCH.titles[category],
-    description: `${titleCase(row.call_type_final_desc)} call near ${titleCase(row.intersection_name)}. Police dispatch data, location is the nearest intersection.`,
-    place: titleCase(row.intersection_name),
-    createdAt,
-    // Dispatch calls describe something happening now: they fade within 3 h.
-    expiresAt: createdAt + DISPATCH.windowHours * 3600e3,
-    official: true,
-    // Counted like one unconfirmed report: official data alone is capped by
-    // the score gate, and walkers can still confirm or clear it.
-    confirmations: 0,
-    dismissals: 0,
-    aiGenerated: false,
-  };
+const official = (o) => ({ source: 'datasf', official: true, confirmations: 0, dismissals: 0, aiGenerated: false, ...o });
+
+/* ---- incidents_s ---- */
+
+// A dispatched call: always an incident signal; also a live pin while fresh.
+export function normalizeDispatch(row, now = Date.now()) {
+  const severity = DISPATCH.types[row.call_type_final_desc];
+  const coord = pt(row.intersection_point);
+  const at = parseSfLocal(row.received_datetime);
+  if (!severity || !coord || !Number.isFinite(at)) return null;
+  const place = titleCase(row.intersection_name);
+  const signal = { kind: 'dispatch', coord, at, severity };
+  const pin = now - at <= DISPATCH.pinHours * H
+    ? official({
+      id: `sfpd-${row.id || row.cad_number}`,
+      category: 'emergency_activity',
+      severity,
+      dataset: DISPATCH.id,
+      coord,
+      title: 'Police call nearby',
+      description: `${titleCase(row.call_type_final_desc)} call near ${place}. Police dispatch data: unverified, located at the nearest intersection.`,
+      place,
+      createdAt: at,
+      expiresAt: at + DISPATCH.pinHours * H,
+    })
+    : null;
+  return { signal, pin };
 }
 
-export function normalize311(row) {
-  const mapped = CASES_311.types[row.service_name];
-  const coord = row.point_geom?.coordinates;
-  if (!mapped || !Array.isArray(coord)) return null;
-  const [category, severity, title] = mapped;
-  const createdAt = parseSfLocal(row.requested_datetime);
-  if (!Number.isFinite(createdAt)) return null;
-  const detail = String(row.service_details || '').replace(/_/g, ' ');
-  return {
+export function normalizeIncident(row) {
+  const coord = [Number(row.longitude), Number(row.latitude)];
+  const at = parseSfLocal(row.incident_datetime);
+  if (!row.longitude || !coord.every(Number.isFinite) || !Number.isFinite(at)) return null;
+  return { kind: 'history', coord, at, severity: row.incident_category === 'Homicide' ? 3 : 2 };
+}
+
+/* ---- dark_s ---- */
+
+export function normalizeLight(row) {
+  const coord = pt(row.point_geom);
+  const at = parseSfLocal(row.requested_datetime);
+  if (!coord || !Number.isFinite(at)) return null;
+  const detail = String(row.service_details || row.service_subtype || '').replace(/_/g, ' ');
+  return official({
     id: `sf311-${row.service_request_id}`,
-    category,
-    severity,
-    source: 'datasf',
-    dataset: CASES_311.id,
-    coord: [Number(coord[0]), Number(coord[1])],
-    title,
-    description: `Open 311 case${detail ? `: ${detail}` : ''}${row.address ? ` at ${row.address.split(',')[0]}` : ''}.`,
+    category: 'broken_light',
+    severity: 1,
+    dataset: LIGHTS_311.id,
+    coord,
+    title: 'Streetlight out',
+    description: `Open 311 streetlight case${detail ? ` (${detail})` : ''}${row.address ? ` at ${titleCase(row.address.split(',')[0])}` : ''}.`,
     place: titleCase(row.street || ''),
-    createdAt,
-    // An open infrastructure case stays relevant until the city closes it;
-    // re-fetching drops closed cases.
-    expiresAt: Date.now() + 24 * 3600e3,
-    official: true,
-    // Counted like one unconfirmed report: official data alone is capped by
-    // the score gate, and walkers can still confirm or clear it.
-    confirmations: 0,
-    dismissals: 0,
-    aiGenerated: false,
-  };
+    createdAt: at,
+    // Stays until the city closes the case; each refresh drops closed cases.
+    expiresAt: Date.now() + D,
+  });
+}
+
+/* ---- closed_s ---- */
+
+export function normalizeClosure(row) {
+  const mapped = CLOSURES.types[row.type];
+  const coords = row.shape?.coordinates;
+  const end = parseSfLocal(row.end_dt);
+  if (!mapped || !Array.isArray(coords) || !coords.length || !Number.isFinite(end)) return null;
+  const mid = coords[Math.floor(coords.length / 2)];
+  const [category, title] = mapped;
+  return official({
+    id: `sfmta-${row.objectid}`,
+    category,
+    severity: 1,
+    dataset: CLOSURES.id,
+    coord: [Number(mid[0]), Number(mid[1])],
+    title,
+    description: `${title}: ${titleCase(row.loc_desc)}. SFMTA closure, mostly affects traffic lanes.`,
+    place: titleCase(row.loc_desc),
+    createdAt: parseSfLocal(row.start_dt),
+    expiresAt: end,
+  });
+}
+
+const PERMIT_LABEL = {
+  AddlStSpac: 'Construction on sidewalk', StreetSpace: 'Construction on sidewalk', Sidewalk: 'Sidewalk work',
+  TempOccup: 'Sidewalk partly occupied', StrtImprov: 'Street work', StorCont: 'Storage container', DebrisBox: 'Debris box',
+};
+
+export function normalizePermit(row) {
+  const coord = pt(row.the_geom);
+  const end = parseSfLocal(row.permit_end_date);
+  if (!coord || !Number.isFinite(end) || !PERMIT_LABEL[row.permit_type]) return null;
+  const between = [row.cross_street_1, row.cross_street_2].filter(Boolean).map(titleCase).join(' and ');
+  return official({
+    id: `sfpw-${row.unique_identifier}`,
+    category: 'construction',
+    severity: 1,
+    dataset: PERMITS.id,
+    coord,
+    title: PERMIT_LABEL[row.permit_type],
+    description: `Active street-use permit on ${titleCase(row.streetname)}${between ? ` between ${between}` : ''}. A permit does not mean work is happening tonight.`,
+    place: titleCase(row.streetname),
+    createdAt: parseSfLocal(row.permit_start_date),
+    expiresAt: end,
+  });
 }

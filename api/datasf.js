@@ -1,8 +1,11 @@
-// Live public-safety data from DataSF, turned into official reports.
+// Live public-safety data from DataSF (the sources in the safety scoring plan):
+// official reports (pins) plus incident signals for the route score.
 // GET /api/datasf?bbox=minLng,minLat,maxLng,maxLat
 // Not a model call: no cost. DATASF_APP_TOKEN (optional) raises the rate limit.
 import {
-  CASES_311, DATASF_BASE, DISPATCH, cases311Query, dispatchQuery, normalize311, normalizeDispatch,
+  CLOSURES, DATASF_BASE, DISPATCH, INCIDENTS, LIGHTS_311, PERMITS,
+  closuresQuery, dispatchQuery, incidentsQuery, lightsQuery, permitsQuery,
+  normalizeClosure, normalizeDispatch, normalizeIncident, normalizeLight, normalizePermit,
 } from './_lib/datasf.js';
 import { jsonResponse } from './_lib/openrouter.js';
 
@@ -45,33 +48,47 @@ function parseBbox(s) {
 export async function GET(request) {
   const bbox = parseBbox(new URL(request.url).searchParams.get('bbox'));
   if (bbox[0] >= bbox[2] || bbox[1] >= bbox[3]) {
-    return jsonResponse({ reports: [], sources: [], note: 'Outside San Francisco: no DataSF coverage.' });
+    return jsonResponse({ reports: [], signals: [], sources: [], note: 'Outside San Francisco: no DataSF coverage.' });
   }
   const key = bbox.join(',');
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return jsonResponse({ ...hit.body, cached: true });
 
   const now = new Date();
-  const [dispatch, cases] = await Promise.allSettled([
-    soql(DISPATCH.id, dispatchQuery(bbox, now)),
-    soql(CASES_311.id, cases311Query(bbox, now)),
-  ]);
-  const sources = [
-    { id: DISPATCH.id, label: DISPATCH.label, ok: dispatch.status === 'fulfilled', count: 0, error: dispatch.reason?.message },
-    { id: CASES_311.id, label: CASES_311.label, ok: cases.status === 'fulfilled', count: 0, error: cases.reason?.message },
+  const feeds = [
+    { def: DISPATCH, query: dispatchQuery },
+    { def: INCIDENTS, query: incidentsQuery },
+    { def: LIGHTS_311, query: lightsQuery },
+    { def: CLOSURES, query: closuresQuery },
+    { def: PERMITS, query: permitsQuery },
   ];
+  const results = await Promise.allSettled(feeds.map((f) => soql(f.def.id, f.query(bbox, now))));
   const reports = [];
-  if (dispatch.status === 'fulfilled') {
-    const list = dispatch.value.map((r) => normalizeDispatch(r)).filter(Boolean);
-    sources[0].count = list.length;
-    reports.push(...list);
-  }
-  if (cases.status === 'fulfilled') {
-    const list = cases.value.map((r) => normalize311(r)).filter(Boolean);
-    sources[1].count = list.length;
-    reports.push(...list);
-  }
-  const body = { reports, sources, fetchedAt: now.getTime(), bbox };
+  const signals = [];
+  const sources = feeds.map(({ def }, i) => {
+    const r = results[i];
+    if (r.status !== 'fulfilled') return { id: def.id, label: def.label, ok: false, count: 0, error: r.reason?.message };
+    let count = 0;
+    for (const row of r.value) {
+      if (def === DISPATCH) {
+        const d = normalizeDispatch(row, now.getTime());
+        if (!d) continue;
+        signals.push(d.signal);
+        if (d.pin) reports.push(d.pin);
+      } else if (def === INCIDENTS) {
+        const sig = normalizeIncident(row);
+        if (!sig) continue;
+        signals.push(sig);
+      } else {
+        const rep = (def === LIGHTS_311 ? normalizeLight : def === CLOSURES ? normalizeClosure : normalizePermit)(row);
+        if (!rep) continue;
+        reports.push(rep);
+      }
+      count++;
+    }
+    return { id: def.id, label: def.label, ok: true, count };
+  });
+  const body = { reports, signals, sources, fetchedAt: now.getTime(), bbox };
   if (sources.some((s) => s.ok)) cache.set(key, { at: Date.now(), body });
   return jsonResponse(body, sources.every((s) => !s.ok) ? 502 : 200);
 }

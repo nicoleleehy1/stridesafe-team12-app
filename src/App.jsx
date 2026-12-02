@@ -195,7 +195,7 @@ export default function App() {
       end: { label: place.name, coord: place.coord },
       route: chosen?.route,
     });
-    logEvent('Destination set', `${place.name}${chosen?.via ? ` · via ${chosen.via}` : ''}`);
+    logEvent('Destination set', `${place.name}${chosen?.via ? `, via ${chosen.via}` : ''}`);
     setFind(null);
     setPendingStart(true);
   }
@@ -228,7 +228,7 @@ export default function App() {
     const extra = route.alt.durationMin - route.usual.durationMin;
     const via = route.alt.streets.find((s) => !route.usual.streets.includes(s));
     route.accept();
-    logEvent('Route updated', `${via ? `Via ${via} · ` : ''}${extra > 0 ? `${extra} minutes longer` : 'same time'}`);
+    logEvent('Route updated', `${via ? `Via ${via}, ` : ''}${extra > 0 ? `${extra} minutes longer` : 'same time'}`);
     speak('Route updated.');
   }
 
@@ -343,6 +343,7 @@ export default function App() {
   /* ---------- which sheet ---------- */
   let content = null;
   let dim = true;
+  let screen = null;
   // What tapping the dimmed map does: closes the sheet the way its own Cancel/Close would.
   let dismiss = closeSheet;
   const s = sheet;
@@ -456,7 +457,7 @@ export default function App() {
   } else if (s?.type === 'activity') {
     content = <ActivitySheet onClose={closeSheet} />;
   } else if (s?.type === 'settings') {
-    content = <SettingsSheet onClose={closeSheet} />;
+    screen = <SettingsSheet onClose={closeSheet} />; // a full screen, not a sheet
   } else if (showingOffer && !tucked) {
     // Before a walk, tapping the map tucks the offer away (the Map tab brings it
     // back). Mid-walk a detour needs an answer, so the map tap does nothing.
@@ -477,7 +478,7 @@ export default function App() {
 
   const finding = Boolean(find);
   // A sheet from the bottom takes the nav bar's place; the bar comes back when it closes.
-  const showNav = panel === 'nearby' || (!finding && !walk.active && !content);
+  const showNav = !screen && (panel === 'nearby' || (!finding && !walk.active && !content));
   const others = compare.options.filter((o) => o.id !== find?.selected);
   const mapStart = find?.step === 'compare' ? find.start : commute.start;
   const mapEnd = find?.step === 'compare' ? { label: find.place.name, coord: find.place.coord } : commute.end;
@@ -525,7 +526,7 @@ export default function App() {
           onRecenter={() => setRecenterKey((k) => k + 1)}
         />
       )}
-      {!online && <div className="banner">Offline · showing your saved route. New reports will wait until you reconnect.</div>}
+      {!online && <div className="banner">You’re offline, so this is your saved route. New reports will wait until you reconnect.</div>}
       {walk.gpsError && <div className="banner">Location: {walk.gpsError}</div>}
 
       {panel === 'nearby' && (
@@ -533,6 +534,7 @@ export default function App() {
       )}
 
       <div className={`sheet-layer ${find?.step === 'search' ? 'find-layer' : ''}`}>{content}</div>
+      {screen}
       {toast && <div className="toast" role="status">{toast}</div>}
       {showNav && <BottomNav tab={tab} onTab={onTab} />}
 
@@ -555,5 +557,5 @@ function officialNote(official, dark) {
   if (official.state === 'error') return 'City data (DataSF) is unreachable right now: comparing walker reports only.';
   if (!official.fetchedAt) return 'Loading city data from DataSF…';
   const mins = Math.round((Date.now() - official.fetchedAt) / 60000);
-  return `Scored on streetlight outages${dark ? '' : ' (after sunset)'}, closures, walker reports and police data from DataSF · updated ${mins < 1 ? 'just now' : `${mins} min ago`}`;
+  return `Scored on streetlight outages${dark ? '' : ' (after sunset)'}, closures, walker reports and police data from DataSF. Updated ${mins < 1 ? 'just now' : `${mins} min ago`}.`;
 }

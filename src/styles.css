@@ -161,6 +161,7 @@ textarea.field { resize: vertical; }
   background: var(--surface); border-radius: 16px; padding: 16px; display: flex; align-items: flex-start; gap: 12px;
 }
 .dest-icon { border: none; background: none; padding: 0; width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
+.screen-head .dest-icon img { filter: brightness(0); } /* the Figma chevron is near-white; draw it in ink on a white screen */
 .dest-icon img { display: block; }
 .dest-input { flex: 1; min-width: 0; border: none; outline: none; padding: 0; background: transparent; font: inherit; font-size: 16px; line-height: 1.35; color: var(--ink); }
 .dest-input::placeholder { color: var(--muted); }
@@ -206,6 +207,9 @@ textarea.field { resize: vertical; }
 .failure code { background: var(--bg); padding: 4px 6px; border-radius: 6px; word-break: break-all; font-size: 11px; }
 
 /* ---------- full page (Nearby alerts) ---------- */
+.screen { position: absolute; inset: 0; z-index: 8; background: var(--surface); padding: calc(16px + var(--safe-top)) 24px calc(28px + var(--safe-bottom)); overflow-y: auto; animation: fade .15s; }
+.screen-head { display: flex; align-items: center; gap: 14px; height: 54px; margin-bottom: 8px; }
+.screen-head h1 { font-size: 22px; font-weight: 500; letter-spacing: -.2px; }
 .page { position: absolute; inset: 0; z-index: 6; background: var(--bg); padding: calc(28px + var(--safe-top)) 16px 110px 82px; overflow-y: auto; animation: fade .15s; }
 .page h1 { font-size: 24px; font-weight: 600; letter-spacing: -.2px; }
 .page-head { margin-left: -66px; margin-bottom: 14px; }

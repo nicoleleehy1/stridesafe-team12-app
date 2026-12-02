@@ -1,6 +1,7 @@
 // 10 · Walk activity (with the AI cost ledger and failure log the course
-// requires), Nearby alerts page, and walk settings.
+// requires), Nearby alerts page, and the full-screen walk settings.
 import { useState } from 'react';
+import iconBack from '../assets/figma/icon-back.svg';
 import { categoryInfo } from '../data/categories.js';
 import { fmtCost } from '../lib/api.js';
 import { fmtDistance } from '../lib/format.js';
@@ -26,17 +27,17 @@ export function ActivitySheet({ onClose }) {
       <h2>{view === 'walk' ? 'Walk activity' : view === 'calls' ? 'AI calls' : 'Failure log'}</h2>
       {view === 'walk' && (
         <>
-          <p className="cap">Tonight · {posted} report{posted === 1 ? '' : 's'} posted · {changes} route change{changes === 1 ? '' : 's'}</p>
+          <p className="cap">Tonight: {posted} report{posted === 1 ? '' : 's'} posted, {changes} route change{changes === 1 ? '' : 's'}</p>
           <div className="gap-m" />
           {tonight.length === 0 ? <p className="sub">Nothing yet tonight.</p> : tonight.slice(0, 12).map((e) => (
             <div className="event" key={e.id}>
               <p className="event-title">{e.title}</p>
-              <p className="cap">{e.detail}{e.detail ? ' · ' : ''}{timeAgo(e.at)}</p>
+              <p className="cap">{e.detail}{e.detail ? ', ' : ''}{timeAgo(e.at)}</p>
             </div>
           ))}
           <div className="gap-m" />
           <div className="row-between">
-            <p className="cap">AI usage tonight · {fmtCost(costTonight)}</p>
+            <p className="cap">AI usage tonight: {fmtCost(costTonight)}</p>
             <span>
               <Btn kind="link" className="small" onClick={() => setView('calls')}>AI calls</Btn>
               <Btn kind="link" className="small" onClick={() => setView('failures')}>Failure log</Btn>
@@ -46,7 +47,7 @@ export function ActivitySheet({ onClose }) {
       )}
       {view === 'calls' && (
         <>
-          <p className="cap">Total on this device · {fmtCost(totalCost(ledger))}</p>
+          <p className="cap">Total on this device: {fmtCost(totalCost(ledger))}</p>
           <div className="gap-s" />
           {ledger.length === 0 ? <p className="sub">No model calls yet.</p> : (
             <table className="ledger">
@@ -68,7 +69,7 @@ export function ActivitySheet({ onClose }) {
       {view === 'failures' && (
         failures.length === 0 ? <p className="sub">No failures yet. Timeouts, bad output and rejected text appear here.</p> : failures.slice(0, 40).map((f) => (
           <div className="failure" key={f.id}>
-            <strong>{f.callType} · <span className="muted">{timeAgo(f.at)}</span></strong>
+            <strong>{f.callType} <span className="muted">{timeAgo(f.at)}</span></strong>
             <span>What went wrong: {f.whatWasWrong}</span>
             <span className="muted">How the app handled it: {f.howUiHandled}</span>
             {f.modelOutput && <code>{f.modelOutput}</code>}
@@ -93,7 +94,7 @@ export function NearbyPage({ reports, placeOf, onSelect, rail }) {
     <div className="page" role="region" aria-label="Nearby alerts">
       <div className="page-head">
         <h1>Nearby alerts</h1>
-        <div className="loc-line"><IconPin width={14} height={14} /> Your route · within 0.5 mi</div>
+        <div className="loc-line"><IconPin width={14} height={14} /> Within 0.5 mi of your route</div>
         <div className="chips">
           <button className={`chip sm ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>All alerts</button>
           <button className={`chip sm ${filter === 'urgent' ? 'on' : ''}`} onClick={() => setFilter('urgent')}>Urgent</button>
@@ -111,14 +112,13 @@ export function NearbyPage({ reports, placeOf, onSelect, rail }) {
               <div className="alert-title">{r.title}</div>
               <div className="alert-street">{placeOf(r.coord)}</div>
               <div className="alert-meta">
-                {urgent ? 'Urgent' : 'Caution'} · {r.distanceM != null ? `${fmtDistance(r.distanceM)} from route` : ''} · {timeAgo(r.createdAt)}
-                {r.confirmations ? ` · ${r.confirmations} confirmed` : ''}
+                {[urgent ? 'Urgent' : 'Caution', r.distanceM != null ? `${fmtDistance(r.distanceM)} from route` : null, timeAgo(r.createdAt), r.confirmations ? `${r.confirmations} confirmed` : null].filter(Boolean).join(', ')}
               </div>
             </span>
           </button>
         );
       })}
-      <p className="page-foot">Community reports and DataSF city data · seeded reports are demo data · not live emergency data</p>
+      <p className="page-foot">Community reports and DataSF city data. Seeded reports are demo data, not live emergency data.</p>
     </div>
   );
 }
@@ -127,8 +127,11 @@ export function SettingsSheet({ onClose }) {
   const s = useStore(settingsStore);
   const set = (k, v) => settingsStore.set((st) => ({ ...st, [k]: v }));
   return (
-    <Sheet label="Walk settings" onClose={onClose}>
-      <h2>Walk settings</h2>
+    <section className="screen" role="dialog" aria-label="Walk settings">
+      <header className="screen-head">
+        <button className="dest-icon" onClick={onClose} aria-label="Back"><img src={iconBack} width={22} height={22} alt="" /></button>
+        <h1>Walk settings</h1>
+      </header>
       <div className="setting-row">
         <span className="body">Spoken alerts<br /><span className="cap">Heads-ups are read aloud so your eyes stay on the street.</span></span>
         <input className="toggle" type="checkbox" checked={s.voice} onChange={(e) => set('voice', e.target.checked)} />
@@ -149,6 +152,6 @@ export function SettingsSheet({ onClose }) {
       <div className="actions">
         <Btn kind="secondary" onClick={() => { if (window.confirm('Reset demo reports, activity, AI cost ledger and failure log on this device?')) resetAll(); }}>Reset demo data</Btn>
       </div>
-    </Sheet>
+    </section>
   );
 }

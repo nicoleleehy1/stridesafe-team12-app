@@ -1,0 +1,67 @@
+// Stroke icons matching the Adaptive Map icon sheet (24 × 24, 1.8 stroke).
+const base = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+
+export const IconClipboard = (p) => (
+  <svg {...base} {...p}><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3" /></svg>
+);
+export const IconGear = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+);
+export const IconMic = (p) => (
+  <svg {...base} {...p}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+);
+export const IconLocate = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+);
+export const IconRoute = (p) => (
+  <svg {...base} {...p}><circle cx="17" cy="5" r="2" /><circle cx="7" cy="19" r="2" /><path d="M15 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H9" /></svg>
+);
+export const IconAlert = (p) => (
+  <svg {...base} {...p}><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
+);
+export const IconPin = (p) => (
+  <svg {...base} {...p}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+);
+export const IconMap = (p) => (
+  <svg {...base} {...p}><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4zM9 4v13.5M15 6.5V20" /></svg>
+);
+export const IconReport = (p) => (
+  <svg {...base} {...p}><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M12 8v8M8 12h8" /></svg>
+);
+export const IconActivity = (p) => (
+  <svg {...base} {...p}><rect x="4" y="4" width="16" height="6.5" rx="3.25" /><rect x="4" y="13.5" width="16" height="6.5" rx="3.25" /><path d="M8 7.25h.01M8 16.75h.01" /></svg>
+);
+export const IconCamera = (p) => (
+  <svg {...base} {...p}><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></svg>
+);
+export const IconEdit = (p) => (
+  <svg {...base} {...p}><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+);
+export const IconClose = (p) => (
+  <svg {...base} {...p}><path d="M6 6l12 12M18 6 6 18" /></svg>
+);
+export const IconSpark = (p) => (
+  <svg {...base} width={14} height={14} {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
+);
+export const IconProfile = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="10" r="3" /><path d="M6.5 18.5a6.5 6.5 0 0 1 11 0" /></svg>
+);
+export const IconMain = (p) => (
+  <svg {...base} {...p}><circle cx="11" cy="11" r="7" /><path d="M16 16l5 5M11 7.6l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" /></svg>
+);
+export const IconWarnSolid = (p) => (
+  <svg width={14} height={14} viewBox="0 0 24 24" aria-hidden {...p}><path d="M12 3 2 20h20L12 3z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" /><path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+);
+export function IconTurn({ turn = 'straight', size = 34 }) {
+  const paths = {
+    right: 'M7 26V14a4 4 0 0 1 4-4h12M18 5l5 5-5 5',
+    left: 'M27 26V14a4 4 0 0 0-4-4H11M16 5l-5 5 5 5',
+    straight: 'M17 28V6M11 12l6-6 6 6',
+    arrive: 'M17 30s-8-7-8-13a8 8 0 0 1 16 0c0 6-8 13-8 13zM17 14v.01',
+  };
+  return (
+    <svg width={size} height={size} viewBox="0 0 34 34" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={paths[turn] || paths.straight} />
+    </svg>
+  );
+}

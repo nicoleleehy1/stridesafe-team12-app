@@ -1,0 +1,9 @@
+{
+  "name": "Adaptive Map",
+  "short_name": "Adaptive Map",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f0f0f0",
+  "theme_color": "#ffb21a",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -88,6 +88,10 @@ export default function App() {
   const [recenterKey, setRecenterKey] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [arrived, setArrived] = useState(false);
+  // The home sheet (usual walk or a detour offer) can be tucked away by tapping the
+  // dimmed map to see the whole map; the Map tab brings it back.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => setTucked(false), [commute, walk.active]);
   const promptedRef = useRef(new Set());
   const photoInput = useRef(null);
   const photoJob = useRef(0);
@@ -323,7 +327,10 @@ export default function App() {
   function onTab(t) {
     setTab(t);
     setPanel('main');
-    if (t === 'map') setSheet(null);
+    if (t === 'map') {
+      setSheet(null);
+      setTucked(false);
+    }
     if (t === 'report') setSheet({ type: 'chooser' });
     if (t === 'profile') setSheet({ type: 'activity' });
   }
@@ -336,8 +343,11 @@ export default function App() {
   /* ---------- which sheet ---------- */
   let content = null;
   let dim = true;
+  // What tapping the dimmed map does: closes the sheet the way its own Cancel/Close would.
+  let dismiss = closeSheet;
   const s = sheet;
   if (find?.step === 'search') {
+    dismiss = () => setFind(null);
     content = (
       <FindDestinationSheet
         query={find.query}
@@ -351,6 +361,7 @@ export default function App() {
   } else if (find?.step === 'pick') {
     content = null;
   } else if (find?.step === 'compare') {
+    dismiss = () => setFind(null);
     content = (
       <CompareRoutesSheet
         place={find.place}
@@ -379,6 +390,7 @@ export default function App() {
       />
     );
   } else if (s?.type === 'analyzing') {
+    dismiss = () => { photoJob.current++; closeSheet(); };
     content = (
       <AnalyzingSheet
         photo={s.photo}
@@ -390,6 +402,7 @@ export default function App() {
       />
     );
   } else if (s?.type === 'notice') {
+    dismiss = () => { if (s.draft.source === 'audio') logEvent('Sound check dismissed', 'Nothing posted'); closeSheet(); };
     content = (
       <NoticeSheet
         reason={s.reason}
@@ -400,6 +413,7 @@ export default function App() {
       />
     );
   } else if (s?.type === 'sound') {
+    dismiss = () => { logEvent('Sound check dismissed', 'Nothing posted'); closeSheet(); };
     content = (
       <SoundReportSheet
         draft={s.draft}
@@ -443,22 +457,27 @@ export default function App() {
     content = <ActivitySheet onClose={closeSheet} />;
   } else if (s?.type === 'settings') {
     content = <SettingsSheet onClose={closeSheet} />;
-  } else if (showingOffer) {
+  } else if (showingOffer && !tucked) {
+    // Before a walk, tapping the map tucks the offer away (the Map tab brings it
+    // back). Mid-walk a detour needs an answer, so the map tap does nothing.
+    dismiss = walk.active ? null : () => setTucked(true);
     content = <DetourSheet route={route} placeOf={placeOf} onAccept={acceptDetour} onDecline={route.decline} />;
   } else if (arrived) {
+    dismiss = () => setArrived(false);
     content = <ArrivedSheet commute={commute} onDone={() => { setArrived(false); }} onActivity={() => setSheet({ type: 'activity' })} />;
   } else if (walk.active && panel !== 'nearby') {
     dim = false;
     content = <WalkingCard walk={walk} route={route} commute={commute} onReport={() => setSheet({ type: 'chooser' })} onEnd={() => endWalk()} />;
-  } else if (panel === 'nearby') {
+  } else if (panel === 'nearby' || tucked) {
     content = null;
   } else {
-    dim = false;
+    dismiss = () => setTucked(true);
     content = <UsualWalkSheet commute={commute} usual={commute.id === DEMO_COMMUTE.id} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} />;
   }
 
   const finding = Boolean(find);
-  const showNav = finding ? false : !walk.active && panel !== 'nearby' ? !content || !dim || ['chooser', 'activity', 'settings'].includes(s?.type) : panel === 'nearby';
+  // A sheet from the bottom takes the nav bar's place; the bar comes back when it closes.
+  const showNav = panel === 'nearby' || (!finding && !walk.active && !content);
   const others = compare.options.filter((o) => o.id !== find?.selected);
   const mapStart = find?.step === 'compare' ? find.start : commute.start;
   const mapEnd = find?.step === 'compare' ? { label: find.place.name, coord: find.place.coord } : commute.end;
@@ -483,7 +502,13 @@ export default function App() {
         recenterKey={recenterKey}
         follow={walk.active}
       />
-      {content && dim && <div className="map-dim" />}
+      {content && dim && (
+        <div
+          className={`map-dim ${dismiss ? 'tappable' : ''}`}
+          onClick={dismiss || undefined}
+          aria-hidden="true"
+        />
+      )}
 
       {find?.step === 'search' && (
         <DestinationQuery value={find.query} onChange={(q) => setFind((f) => ({ ...f, query: q }))} onBack={() => setFind(null)} />
@@ -507,7 +532,7 @@ export default function App() {
         <NearbyPage reports={markerReports} placeOf={placeOf} onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }} rail={rail} />
       )}
 
-      <div className={`sheet-layer ${showNav && content ? 'above-nav' : ''} ${find?.step === 'search' ? 'find-layer' : ''}`}>{content}</div>
+      <div className={`sheet-layer ${find?.step === 'search' ? 'find-layer' : ''}`}>{content}</div>
       {toast && <div className="toast" role="status">{toast}</div>}
       {showNav && <BottomNav tab={tab} onTab={onTab} />}
 

@@ -4,8 +4,8 @@
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 export const MODELS = {
-  audio: () => process.env.AUDIO_MODEL || 'google/gemini-2.5-flash',
-  vision: () => process.env.VISION_MODEL || 'google/gemini-2.5-flash',
+  audio: () => process.env.AUDIO_MODEL || 'google/gemini-3.8-flash',
+  vision: () => process.env.VISION_MODEL || 'google/gemini-3.8-flash',
   text: () => process.env.TEXT_MODEL || 'google/gemini-2.5-flash-lite',
 };
 

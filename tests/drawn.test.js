@@ -48,3 +48,11 @@ test('a drawn route is always offered, tagged, and ignores the detour cap', () =
   assert.deepEqual(opts[1].tags, ['fastest']);
   assert.equal(opts[1].id, 'opt-0'); // planned ids don't shift
 });
+
+test('traced lines are resampled for map matching, capped at 120 points', async () => {
+  const { traceShape } = await import('../src/lib/drawnRoute.js');
+  const short = traceShape([[-122.42, 37.78], [-122.42, 37.781]]); // ~110 m
+  assert.ok(short.length >= 7 && short.length <= 9);
+  const long = traceShape([[-122.45, 37.75], [-122.39, 37.80]]); // ~7.6 km
+  assert.ok(long.length <= 120);
+});

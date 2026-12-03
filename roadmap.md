@@ -3,7 +3,7 @@
 Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, **final materials Sun 13 Dec**.
 
 ## Now (by Fri 4 Dec)
-- [ ] Add the course/team OpenRouter key (`.env.local` locally, Vercel env var in production) and run all three AI calls end to end
+- [x] Add the OpenRouter key locally and run all three AI calls end to end (still to do: the Vercel env var for production)
 - [ ] Deploy to Vercel and open it on a phone; check camera, mic and GPS permissions on iOS Safari and Android Chrome
 - [ ] Tune the loudness threshold with earbud mics during a real walk
 - [ ] Confirm the model choices against the list the course enables for the final project, and record the reasons in `docs/decisions.md`
@@ -11,6 +11,7 @@ Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, *
 - [x] 11 Find a destination, 12 Compare routes
 - [x] Live DataSF reports (SFPD dispatched calls, open 311 cases) in routing
 - [x] DataSF data types and route score from the "SF Safety Data, Scoring Plan" PDF
+- [x] Full-width sheets, full-screen settings, 2D/3D map, alert groups with icons, Nearby tabs, source links, draw your own route
 - [ ] Scoring plan terms still missing: quiet_s (OSM opening_hours, BART hourly exits, street class), OSM lit=yes/no for dark_s, segment join via cnn in PostGIS
 - [ ] Test the score on routes in the Mission, Tenderloin and Sunset and confirm it avoids conditions, not whole areas (for the report)
 - [ ] Remaining Frame 3 screens: 13 Edit your commute (with weekday chips), 14 Location is off, 16 Report saved offline, 17 Location uncertain, 18 Off route
@@ -25,6 +26,7 @@ Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, *
 - [ ] User test on a real walk with 2–3 night-shift workers, then fix the top issues
 
 ## Later / nice to have
+- [ ] Remember blocked streets drawn by the walker and avoid them on future walks
 - [ ] 311 forwarding draft for infrastructure reports (lighting, blocked sidewalk)
 - [ ] Code-split MapLibre to reduce the 1.3 MB bundle
 - [ ] Native wrapper to keep listening with the screen locked (a web limit, documented for the presentation)

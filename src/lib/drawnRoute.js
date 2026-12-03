@@ -82,3 +82,10 @@ export function touchesAvoided(route, strokes) {
   const avoid = strokes.filter((s) => s.kind === 'avoid').flatMap((s) => samplePoints(s.points, AVOID_EVERY_M));
   return avoid.some((c) => route.coords.some((p) => haversine(p, c) < AVOID_RADIUS_M * 0.6));
 }
+
+// What to send to map matching: points every ~15 m, at most 120.
+export function traceShape(points) {
+  const len = lineLength(points);
+  const every = Math.max(15, len / 119);
+  return samplePoints(points, every);
+}

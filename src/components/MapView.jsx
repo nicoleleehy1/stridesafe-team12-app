@@ -121,7 +121,8 @@ function addRouteLayers(map) {
       'line-color': ['match', ['get', 'kind'], 'avoid', PALETTE.drawAvoid, PALETTE.drawPrefer],
       'line-width': 5,
       'line-dasharray': [1.5, 1.2],
-      'line-opacity': 0.9,
+      // Faded while the line is being matched to streets.
+      'line-opacity': ['case', ['get', 'snapping'], 0.35, 0.9],
     },
   });
 }
@@ -135,7 +136,7 @@ function setRouteTone(map, tone) {
 const strokesData = (strokes) => ({
   type: 'FeatureCollection',
   features: strokes.filter((st) => st.points.length > 1).map((st) => ({
-    type: 'Feature', properties: { kind: st.kind }, geometry: { type: 'LineString', coordinates: st.points },
+    type: 'Feature', properties: { kind: st.kind, snapping: Boolean(st.snapping) }, geometry: { type: 'LineString', coordinates: st.points },
   })),
 });
 

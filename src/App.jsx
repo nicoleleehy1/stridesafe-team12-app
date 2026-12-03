@@ -14,9 +14,9 @@ import { callApi } from './lib/api.js';
 import { NEAR_ROUTE_M, ON_ROUTE_M } from './lib/hazards.js';
 import { distanceToLine, haversine } from './lib/geo.js';
 import { rememberPlace, reversePlace, SF_BBOX } from './lib/geocode.js';
-import { avoidPolygons, preferWaypoints, touchesAvoided } from './lib/drawnRoute.js';
+import { avoidPolygons, preferWaypoints, touchesAvoided, traceShape } from './lib/drawnRoute.js';
 import { useOfficialReports } from './lib/officialReports.js';
-import { getDrawnRoute } from './lib/routing.js';
+import { getDrawnRoute, snapToPaths } from './lib/routing.js';
 import { isDark } from './lib/sun.js';
 import { defaultOption, useRouteOptions } from './lib/useRouteOptions.js';
 import { nextManeuver, streetNear } from './lib/format.js';
@@ -196,6 +196,25 @@ export default function App() {
   function drawFromCommute() {
     openDraw({ query: '', start: commute.start, place: { id: 'commute', name: commute.end.label, where: '', coord: commute.end.coord }, selected: null });
   }
+  // Each traced line is snapped onto streets and paths before it counts, so a
+  // drawing can't cut through buildings. Until the snap returns it shows faded.
+  const strokeSeq = useRef(0);
+  async function addStroke(raw) {
+    const id = ++strokeSeq.current;
+    setFind((f) => f && { ...f, strokes: [...f.strokes, { ...raw, id, snapping: true }], error: null });
+    try {
+      const points = await snapToPaths(traceShape(raw.points));
+      setFind((f) => f && { ...f, strokes: f.strokes.map((st) => (st.id === id ? { ...st, points, snapping: false } : st)) });
+    } catch (err) {
+      logFailure({ callType: 'Routing', whatWasWrong: `Snapping a drawn line failed: ${err.message}`, howUiHandled: 'Removed the line and asked the walker to trace along a street.' });
+      setFind((f) => f && {
+        ...f,
+        strokes: f.strokes.filter((st) => st.id !== id),
+        error: 'That line doesn’t follow a street or path. Trace along a street on the map.',
+      });
+    }
+  }
+
   async function makeDrawnRoute() {
     const f = find;
     const from = f.start.coord;
@@ -413,6 +432,7 @@ export default function App() {
         kind={find.kind}
         onKind={(kind) => setFind((f) => ({ ...f, kind }))}
         count={find.strokes.length}
+        snapping={find.strokes.some((st) => st.snapping)}
         onUndo={() => setFind((f) => ({ ...f, strokes: f.strokes.slice(0, -1), error: null }))}
         onClear={() => setFind((f) => ({ ...f, strokes: [], error: null }))}
         onMake={makeDrawnRoute}
@@ -550,7 +570,7 @@ export default function App() {
         drawing={drawingStep ? {
           kind: find.kind,
           strokes: find.strokes,
-          onStroke: (st) => setFind((f) => f && { ...f, strokes: [...f.strokes, st], error: null }),
+          onStroke: addStroke,
         } : null}
         padBottom={find?.step === 'compare' ? 540 : drawingStep ? 330 : 430}
         reports={markerReports}

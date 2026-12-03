@@ -2,15 +2,16 @@
 // Hazard zones are passed as exclude_polygons so the router avoids them.
 import { circlePolygon, decodePolyline, distanceToLine, haversine } from './geo.js';
 
-const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route';
+const VALHALLA_HOST = 'https://valhalla1.openstreetmap.de';
+const VALHALLA_URL = `${VALHALLA_HOST}/route`;
 
 export class RoutingError extends Error {}
 
-async function valhalla(body, timeoutMs) {
+async function valhalla(body, timeoutMs, url = VALHALLA_URL) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(VALHALLA_URL, {
+    const res = await fetch(url, {
       method: 'POST',
       signal: ctrl.signal,
       headers: { 'Content-Type': 'application/json' },
@@ -68,6 +69,23 @@ export async function getWalkingRoute(from, to, avoidZones = [], { timeoutMs = 1
     exclude_polygons: avoidZones.map((z) => circlePolygon([z.center.lng, z.center.lat], Math.max(70, z.radiusM), 12)),
   }, timeoutMs);
   return parseTrip(data.trip);
+}
+
+// Snap a traced line onto walkable streets and paths (Valhalla map matching),
+// so a drawing follows the road network instead of cutting through blocks.
+// points: [lng, lat][] sampled along the finger's path.
+export async function snapToPaths(points, { timeoutMs = 10000 } = {}) {
+  const data = await valhalla({
+    shape: points.map(([lon, lat]) => ({ lon, lat })),
+    costing: 'pedestrian',
+    shape_match: 'map_snap',
+  }, timeoutMs, `${VALHALLA_HOST}/trace_route`);
+  const coords = data.trip.legs.flatMap((leg, i) => {
+    const pts = decodePolyline(leg.shape);
+    return i ? pts.slice(1) : pts;
+  });
+  if (coords.length < 2) throw new RoutingError('No street matches that line');
+  return coords;
 }
 
 // A route shaped by what the walker drew: pass through points along the

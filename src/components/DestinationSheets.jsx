@@ -171,14 +171,14 @@ export function DrawHintBar({ kind, onCancel }) {
   return (
     <div className="dest-query pick-hint" role="status">
       <span className="dest-input">
-        {kind === 'avoid' ? 'Trace a street that’s blocked or that you’d rather skip' : 'Trace the streets you want to walk with your finger'}
+        {kind === 'avoid' ? 'Trace a street that’s blocked or that you’d rather skip' : 'Trace along the streets you want to walk'}
       </span>
       <button className="dest-icon" onClick={onCancel} aria-label="Stop drawing"><img src={iconX} width={22} height={22} alt="" /></button>
     </div>
   );
 }
 
-export function DrawRouteSheet({ kind, onKind, count, onUndo, onClear, onMake, busy, error, onCancel }) {
+export function DrawRouteSheet({ kind, onKind, count, snapping, onUndo, onClear, onMake, busy, error, onCancel }) {
   return (
     <section className="sheet draw-sheet" role="dialog" aria-label="Draw your route">
       <h2>Draw your route</h2>
@@ -193,11 +193,11 @@ export function DrawRouteSheet({ kind, onKind, count, onUndo, onClear, onMake, b
       <div className="draw-tools">
         <button className="btn link" onClick={onUndo} disabled={!count}><IconUndo width={18} height={18} /> Undo</button>
         <button className="btn link" onClick={onClear} disabled={!count}>Clear all</button>
-        <span className="cap">{count ? `${count} line${count === 1 ? '' : 's'} drawn` : 'Nothing drawn yet'}</span>
+        <span className="cap">{snapping ? 'Matching to streets…' : count ? `${count} line${count === 1 ? '' : 's'} drawn` : 'Nothing drawn yet'}</span>
       </div>
       {error && <p className="warn">{error}</p>}
       <div className="actions">
-        <Btn onClick={onMake} disabled={!count || busy}>{busy ? 'Building your route…' : 'Make my route'}</Btn>
+        <Btn onClick={onMake} disabled={!count || busy || snapping}>{busy ? 'Building your route…' : 'Make my route'}</Btn>
         <Btn kind="link" onClick={onCancel}>Cancel</Btn>
       </div>
     </section>

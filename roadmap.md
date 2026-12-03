@@ -17,7 +17,14 @@ Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, *
 - [ ] Remaining Frame 3 screens: 13 Edit your commute (with weekday chips), 14 Location is off, 16 Report saved offline, 17 Location uncertain, 18 Off route
 - [ ] Optional "Send to Berkeley/SF 311" toggle on Review report (design 07)
 
-## Next (Sat 5 – Mon 7 Dec)
+## Requested by Nicole (2 Dec), not started
+- [ ] Nearby transport: nearest BART, Muni/bus stops, scooters and car options (511 SF Bay API or OSM stops; ride-hail via Uber/Lyft deep links only)
+- [ ] Mixed-transport comparison (walk + BART/bus + Veo/Lime scooter) with a priority choice (safest, fastest, cheapest). Transit legs need a transit router (Google Routes API or a hosted OpenTripPlanner); scooter locations from the operators' public GBFS feeds; unlocking a scooter happens in the operator's app
+- [ ] Snap drawn lines to streets and paths (Valhalla trace_route map matching), so a trace follows the road network and can't cross buildings
+- [ ] Alerts in folders by type, plus a "Morning / Afternoon / Evening brief" page of recent incidents and reports, with photos where they exist (walker photos, 311 media_url; police data has no photos)
+- [ ] Live-incident banner at the top of the app; Web Push notifications once there is a server (iOS needs the app added to the Home Screen, 16.4+)
+- [ ] Spoken nearby alerts through AirPods (works today through browser speech while the app is open); trigger-word listening through the AirPods mic while the app is open (screen-locked listening needs a native app)
+
 - [ ] Shared backend: move reports from `localStorage` to Supabase Postgres + PostGIS (`supabase/schema.sql`), with Realtime so walkers see each other's reports
 - [ ] Hosted TTS model for spoken alerts, keeping browser speech as the fallback, so the 4th model call counts as a speech-output modality
 - [ ] Optional on-device YAMNet pre-filter (TensorFlow.js) to skip model calls on obvious non-events

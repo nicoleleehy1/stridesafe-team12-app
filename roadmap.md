@@ -20,7 +20,7 @@ Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, *
 ## Requested by Nicole (2 Dec), not started
 - [ ] Nearby transport: nearest BART, Muni/bus stops, scooters and car options (511 SF Bay API or OSM stops; ride-hail via Uber/Lyft deep links only)
 - [ ] Mixed-transport comparison (walk + BART/bus + Veo/Lime scooter) with a priority choice (safest, fastest, cheapest). Transit legs need a transit router (Google Routes API or a hosted OpenTripPlanner); scooter locations from the operators' public GBFS feeds; unlocking a scooter happens in the operator's app
-- [ ] Snap drawn lines to streets and paths (Valhalla trace_route map matching), so a trace follows the road network and can't cross buildings
+- [x] Snap drawn lines to streets and paths (Valhalla trace_route map matching), so a trace follows the road network and can't cross buildings
 - [ ] Alerts in folders by type, plus a "Morning / Afternoon / Evening brief" page of recent incidents and reports, with photos where they exist (walker photos, 311 media_url; police data has no photos)
 - [ ] Live-incident banner at the top of the app; Web Push notifications once there is a server (iOS needs the app added to the Home Screen, 16.4+)
 - [ ] Spoken nearby alerts through AirPods (works today through browser speech while the app is open); trigger-word listening through the AirPods mic while the app is open (screen-locked listening needs a native app)

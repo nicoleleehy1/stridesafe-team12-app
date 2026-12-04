@@ -129,7 +129,7 @@ export function incidentsQuery(bbox, now = new Date()) {
 
 export function lightsQuery(bbox, now = new Date()) {
   return {
-    $select: 'service_request_id,requested_datetime,service_subtype,service_details,address,street,point_geom',
+    $select: 'service_request_id,requested_datetime,service_subtype,service_details,address,street,point_geom,media_url',
     $where: [
       `service_name = 'Streetlights'`,
       `status_description = 'Open'`,
@@ -211,6 +211,14 @@ export function normalizeIncident(row) {
 
 /* ---- dark_s ---- */
 
+// 311 cases sometimes carry the reporter's photo. Only direct image links on
+// the city's photo host are used; form-download links aren't images.
+export function photoUrl(media) {
+  const url = typeof media === 'string' ? media : media?.url;
+  if (!url || !/^https:\/\/[a-z0-9.-]+\.spotmobile\.net\/photos\/[^?#]+\.(jpe?g|png)(\?|$)/i.test(url)) return null;
+  return url;
+}
+
 export function normalizeLight(row) {
   const coord = pt(row.point_geom);
   const at = parseSfLocal(row.requested_datetime);
@@ -226,6 +234,7 @@ export function normalizeLight(row) {
     description: `Open 311 streetlight case${detail ? ` (${detail})` : ''}${row.address ? ` at ${titleCase(row.address.split(',')[0])}` : ''}.`,
     place: titleCase(row.street || ''),
     createdAt: at,
+    photo: photoUrl(row.media_url),
     // Stays until the city closes the case; each refresh drops closed cases.
     expiresAt: Date.now() + D,
   });

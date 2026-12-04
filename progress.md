@@ -70,11 +70,17 @@ Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 - [x] Drawn lines snap to walkable streets and paths (Valhalla trace_route, map_snap) before they count; a line that matches no street is removed with a message
 - [x] Settings is a full screen; "·" separators removed from the UI
 
+### Time-of-day brief (2026-12-04)
+- [x] "Brief" replaces Nearby on the side rail: a full-width Morning / Afternoon / Evening brief with a plain-language summary, the latest 12 hours as stories (photo when one exists, otherwise a tinted group icon), folders for every open alert by type, and an "Earlier this week" list
+- [x] 311 streetlight cases carry their photo when the city stores a direct image link (spotmobile); form-download links are skipped
+- [x] Police calls in the last 12 hours within ~300 m of the walk are counted in the summary (never shown as pins after 3 hours)
+
 ## Verified
+- Brief at 375×812: summary, lead story with a 311 photo, folder grid and folder view, Earlier this week; test reports were removed afterwards
 - Drawn route, groups, Nearby tabs and source links (2026-12-02) at 375×812: a "Go this way" line along Polk and a "Blocked" line on Van Ness produced a 23 min route via Polk; Nearby tabs and the DataSF link (data.sf.gov/d/8x25-yybr) work
 - Bottom sheets (2026-12-02): every sheet is full width and takes the nav bar's place; tapping the dimmed map closes it (the usual walk and a pre-walk detour offer tuck away instead, and the Map tab brings them back). A detour offer mid-walk still needs an answer. Checked at 375×812.
 - Live model calls with the OpenRouter key (2026-12-02): report merger (gemini-2.5-flash-lite, ~1 s, $0.0001), photo analysis and audio analysis (gemini-3.8-flash, 3–4 s, $0.001–0.002). gemini-2.5-flash was retired on OpenRouter, so audio and vision moved to gemini-3.8-flash
-- `npm run build` passes; `npm test` passes 29/29
+- `npm run build` passes; `npm test` passes 32/32
 - Destination flow checked in the browser at 393×852: search "Zuni Cafe" → compare (Van Ness vs Franklin, live report counts) → pick Franklin → Start walk turns onto Franklin St; reload keeps the destination; Choose on map names the tapped address
 - `/api/datasf` returns live SFPD calls and 311 cases for the demo area
 - Frame 3 screens checked in the browser at 393×852: usual walk, detour suggestion, take detour, sound permission, walking + turn card, report chooser, what did you notice, review, report posted, nearby alerts

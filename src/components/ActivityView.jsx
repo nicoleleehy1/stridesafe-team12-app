@@ -1,14 +1,12 @@
 // 10 · Walk activity (with the AI cost ledger and failure log the course
-// requires), Nearby alerts page, and the full-screen walk settings.
+// requires) and the full-screen walk settings. The Nearby list became the
+// time-of-day brief (BriefPage.jsx).
 import { useState } from 'react';
 import iconBack from '../assets/figma/icon-back.svg';
-import { categoryInfo, groupOf, GROUPS } from '../data/categories.js';
 import { fmtCost } from '../lib/api.js';
-import { fmtDistance } from '../lib/format.js';
 import { timeAgo } from '../lib/media.js';
 import { eventStore, failureStore, ledgerStore, resetAll, settingsStore, totalCost, useStore } from '../lib/store.js';
 import { Btn, Sheet } from './Chrome.jsx';
-import { GroupIcon, IconPin } from './Icons.jsx';
 
 const TONIGHT_MS = 12 * 3600 * 1000;
 
@@ -80,75 +78,6 @@ export function ActivitySheet({ onClose }) {
         {view === 'walk' ? <Btn onClick={onClose}>Back to map</Btn> : <Btn kind="secondary" onClick={() => setView('walk')}>Back to activity</Btn>}
       </div>
     </Sheet>
-  );
-}
-
-const URGENT = new Set(['emergency_activity', 'loud_disturbance']);
-const RECENT_MS = 24 * 3600 * 1000;
-
-function AlertCard({ r, placeOf, onSelect, showGroup = false }) {
-  const info = categoryInfo(r.category);
-  const urgent = URGENT.has(r.category) && r.severity >= 2;
-  const group = groupOf(r.category);
-  return (
-    <button className="alert-card" onClick={() => onSelect(r.id)}>
-      <span className={`alert-tile ${urgent ? 'urgent' : ''}`}><GroupIcon group={group} size={18} /></span>
-      <span>
-        <div className="alert-title">{r.title}</div>
-        <div className="alert-street">{placeOf(r.coord)}</div>
-        <div className="alert-meta">
-          {[
-            showGroup ? GROUPS[group].label : urgent ? 'Urgent' : 'Caution',
-            r.distanceM != null ? `${fmtDistance(r.distanceM)} from route` : null,
-            timeAgo(r.createdAt),
-            r.official ? 'DataSF' : null,
-            r.confirmations ? `${r.confirmations} confirmed` : null,
-          ].filter(Boolean).join(', ')}
-        </div>
-      </span>
-    </button>
-  );
-}
-
-// Nearby alerts: "Recent news" (the last 24 hours, newest first) and
-// "All alerts" (grouped by type, nearest first within each group).
-export function NearbyPage({ reports, placeOf, onSelect, rail }) {
-  const [tab, setTab] = useState('recent');
-  const now = Date.now();
-  const recent = reports.filter((r) => now - r.createdAt <= RECENT_MS).sort((a, b) => b.createdAt - a.createdAt);
-  const groups = Object.keys(GROUPS)
-    .map((g) => ({ g, items: reports.filter((r) => groupOf(r.category) === g).sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0)) }))
-    .filter((x) => x.items.length);
-  return (
-    <div className="page" role="region" aria-label="Nearby alerts">
-      <div className="page-head">
-        <h1>Nearby alerts</h1>
-        <div className="loc-line"><IconPin width={14} height={14} /> Within 0.5 mi of your route</div>
-        <div className="chips" role="tablist">
-          <button role="tab" aria-selected={tab === 'recent'} className={`chip sm ${tab === 'recent' ? 'on' : ''}`} onClick={() => setTab('recent')}>Recent news</button>
-          <button role="tab" aria-selected={tab === 'all'} className={`chip sm ${tab === 'all' ? 'on' : ''}`} onClick={() => setTab('all')}>All alerts</button>
-        </div>
-      </div>
-      {rail}
-      {tab === 'recent' ? (
-        <>
-          <div className="list-meta"><span>{recent.length} in the last 24 hours</span><span>Newest first</span></div>
-          {recent.length === 0 && <p className="sub">Nothing new near your route in the last 24 hours.</p>}
-          {recent.map((r) => <AlertCard key={r.id} r={r} placeOf={placeOf} onSelect={onSelect} showGroup />)}
-        </>
-      ) : (
-        <>
-          <div className="list-meta"><span>{reports.length} nearby alert{reports.length === 1 ? '' : 's'}</span><span>Nearest first</span></div>
-          {groups.map(({ g, items }) => (
-            <section key={g} aria-label={GROUPS[g].label}>
-              <h2 className="group-head"><GroupIcon group={g} size={16} /> {GROUPS[g].label} <span className="count">{items.length}</span></h2>
-              {items.map((r) => <AlertCard key={r.id} r={r} placeOf={placeOf} onSelect={onSelect} />)}
-            </section>
-          ))}
-        </>
-      )}
-      <p className="page-foot">Community reports and DataSF city data. Seeded reports are demo data, not live emergency data.</p>
-    </div>
   );
 }
 

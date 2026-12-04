@@ -86,3 +86,6 @@ export const IconDraw = (p) => (
 export const IconUndo = (p) => (
   <svg {...base} {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
 );
+export const IconBrief = (p) => (
+  <svg {...base} {...p}><rect x="4" y="3.5" width="16" height="17" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
+);

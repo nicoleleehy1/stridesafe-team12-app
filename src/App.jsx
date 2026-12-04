@@ -5,7 +5,8 @@ import {
   AnalyzingSheet, ArrivedSheet, ConfirmSheet, DetourSheet, ListenPermissionSheet, ListeningSheet, MicOffSheet, NoticeSheet,
   PostedSheet, ReportChooser, ReviewSheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
 } from './components/Sheets.jsx';
-import { ActivitySheet, NearbyPage, SettingsSheet } from './components/ActivityView.jsx';
+import { ActivitySheet, SettingsSheet } from './components/ActivityView.jsx';
+import { BriefPage } from './components/BriefPage.jsx';
 import { CompareRoutesSheet, DestinationQuery, DrawHintBar, DrawRouteSheet, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
 import { DEMO_COMMUTE } from './data/seed.js';
 import { categoryInfo, groupOf } from './data/categories.js';
@@ -554,6 +555,13 @@ export default function App() {
   const routeTone = find?.step === 'compare'
     ? (selectedOption && selectedOption.id !== 'opt-0' ? 'detour' : 'normal')
     : route.using === 'alt' || altPreview ? 'detour' : 'normal';
+  // Police calls in the last 12 hours within ~300 m of the walk, for the brief.
+  const recentCalls = useMemo(() => {
+    const line = route.active?.coords || route.usual?.coords;
+    if (!line) return 0;
+    const since = Date.now() - 12 * 3600 * 1000;
+    return official.signals.filter((x) => x.kind === 'dispatch' && x.at >= since && distanceToLine(x.coord, line) <= 300).length;
+  }, [official.signals, route.active, route.usual]);
   const rail = <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />;
 
   return (
@@ -612,7 +620,14 @@ export default function App() {
       {walk.gpsError && <div className="banner">Location: {walk.gpsError}</div>}
 
       {panel === 'nearby' && (
-        <NearbyPage reports={markerReports} placeOf={placeOf} onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }} rail={rail} />
+        <BriefPage
+          reports={markerReports}
+          recentCalls={recentCalls}
+          destination={commute.end.label}
+          placeOf={placeOf}
+          onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }}
+          onClose={() => setPanel('main')}
+        />
       )}
 
       <div className={`sheet-layer ${find?.step === 'search' ? 'find-layer' : ''}`}>{content}</div>

@@ -313,6 +313,7 @@ a.source-row:active { opacity: .7; }
 .transit-stop header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
 .transit-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; flex: none; }
 .transit-icon.bart { background: linear-gradient(135deg, #e0f0ff, #c9e2ff); color: #1d4f86; }
+.transit-icon.scoot { background: linear-gradient(135deg, #e3f5e6, #c9ecd0); color: #1f6a35; }
 .transit-icon.muni { background: linear-gradient(135deg, #ffe3dc, #ffd0c4); color: #8a2f1d; }
 .transit-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .transit-name strong { font-size: 15px; font-weight: 500; letter-spacing: -.2px; }
@@ -328,6 +329,8 @@ a.source-row:active { opacity: .7; }
 .transit-toward { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .transit-mins { color: var(--soft-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .transit-mins.soon { color: var(--ink); font-weight: 600; }
+.line-badge.op { min-width: 0; padding: 0 8px; font-weight: 500; }
+.transit-open { color: var(--soft-ink); display: grid; place-items: center; width: 28px; height: 28px; }
 .transit-none { font-size: 13px; color: var(--soft-ink); padding: 8px 0 10px; border-top: 1px solid var(--hair); }
 
 /* Group tints: quiet pastel washes, never alarm red */

@@ -95,3 +95,6 @@ export const IconTrain = (p) => (
 export const IconBus = (p) => (
   <svg {...base} {...p}><rect x="4" y="3.5" width="16" height="14" rx="2.5" /><path d="M4 10h16M7 17.5V20M17 17.5V20" /><circle cx="8" cy="14" r=".6" /><circle cx="16" cy="14" r=".6" /></svg>
 );
+export const IconScooter = (p) => (
+  <svg {...base} {...p}><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.5 18h7M15 5h2l1.5 10.5M13 5h4" /></svg>
+);

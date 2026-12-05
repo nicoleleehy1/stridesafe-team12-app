@@ -4,21 +4,29 @@ import { useEffect, useState } from 'react';
 
 const REFRESH_MS = 2 * 60 * 1000;
 
-export function useTransit(coord, { enabled = true } = {}) {
+export function useTransit(coord, opts) {
+  return useNearby('/api/transit', coord, opts);
+}
+
+export function useScooters(coord, opts) {
+  return useNearby('/api/scooters', coord, opts);
+}
+
+function useNearby(path, coord, { enabled = true } = {}) {
   const key = enabled && coord ? `${coord[0].toFixed(3)},${coord[1].toFixed(3)}` : null;
-  const [state, setState] = useState({ status: 'idle', stops: [], fetchedAt: null });
+  const [state, setState] = useState({ status: 'idle', data: null, stops: [], fetchedAt: null });
 
   useEffect(() => {
     if (!key) return undefined;
     const [lng, lat] = key.split(',');
     let cancelled = false;
     async function load() {
-      setState((s) => ({ ...s, status: s.stops.length ? 'refreshing' : 'loading' }));
+      setState((s) => ({ ...s, status: s.data ? 'refreshing' : 'loading' }));
       try {
-        const res = await fetch(`/api/transit?lng=${lng}&lat=${lat}`);
+        const res = await fetch(`${path}?lng=${lng}&lat=${lat}`);
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.errors?.[0]?.error || data.error || `Server error ${res.status}`);
-        if (!cancelled) setState({ status: 'ready', stops: data.stops || [], fetchedAt: data.fetchedAt });
+        if (!cancelled) setState({ status: 'ready', data, stops: data.stops || [], fetchedAt: data.fetchedAt });
       } catch (err) {
         if (!cancelled) setState((s) => ({ ...s, status: 'error', error: err.message }));
       }
@@ -29,7 +37,7 @@ export function useTransit(coord, { enabled = true } = {}) {
       cancelled = true;
       clearInterval(id);
     };
-  }, [key]);
+  }, [key, path]);
 
   return state;
 }

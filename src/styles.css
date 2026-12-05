@@ -541,3 +541,12 @@ textarea.field { resize: vertical; }
 .brief-dot { width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center; }
 .brief-foot { font-size: 12px; color: var(--soft-ink); line-height: 1.5; text-align: center; margin: 28px 12px 0; }
 
+
+/* Brief: icons sit on the paper with no coloured tile behind them. Category
+   colour stays on the icon itself. */
+.app .brief [class*='g-'], .app .brief .transit-icon { background: none; }
+.brief .brief-media:not(:has(img)) { border: none; width: 28px; height: 28px; }
+.brief .brief-story.lead .brief-media:not(:has(img)) { width: auto; height: auto; aspect-ratio: auto; justify-items: start; }
+.brief .brief-story:not(.lead) { gap: 12px; }
+.brief .brief-folder-icon, .brief .brief-thumb:not(img), .brief .brief-dot, .brief .transit-icon { width: auto; height: auto; justify-items: start; }
+.brief .brief-folder-head .brief-folder-icon { width: auto; height: auto; }

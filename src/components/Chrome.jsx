@@ -3,7 +3,7 @@
 // the Map / Report / Profile nav, and the shared bottom sheet + buttons.
 import { fmtDistance } from '../lib/format.js';
 import {
-  IconAlert, IconClipboard, IconGear, IconLocate, IconMain, IconMap, IconMic, IconPin, IconProfile, IconReport, IconTurn,
+  IconAlert, IconBrief, IconClipboard, IconGear, IconLocate, IconMain, IconMap, IconMic, IconProfile, IconReport, IconTurn,
 } from './Icons.jsx';
 
 export function SearchPill({ destination, usual = true, onClick }) {
@@ -33,7 +33,7 @@ export function SideRail({ panel, onPanel, alertCount, low }) {
   const items = [
     { id: 'main', label: 'Main', Icon: IconMain },
     { id: 'alerts', label: 'Alerts', Icon: IconAlert, badge: alertCount },
-    { id: 'nearby', label: 'Nearby', Icon: IconPin },
+    { id: 'nearby', label: 'Brief', Icon: IconBrief },
   ];
   return (
     <nav className={`side-rail ${low ? 'low' : ''}`} aria-label="Map views">

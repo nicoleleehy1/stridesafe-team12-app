@@ -23,16 +23,19 @@ export function strongZones(near, now = Date.now()) {
 export function describeOptions(routes, reports, ctx = {}) {
   if (!routes.length) return [];
   const { signals = [], dark = true, maxDetourPct = 20, now = Date.now() } = ctx;
-  const fastest = Math.min(...routes.map((r) => r.durationMin));
+  const planned = routes.filter((r) => !r.drawn);
+  const fastest = Math.min(...(planned.length ? planned : routes).map((r) => r.durationMin));
   const cap = Math.ceil(fastest * (1 + maxDetourPct / 100));
-  const kept = routes.filter((r) => r.durationMin === fastest || r.durationMin <= cap);
-  const unique = kept.filter((r) => r.durationMin === fastest).length === 1;
+  // A route the walker drew is always kept: it's their call, not the cap's.
+  const kept = routes.filter((r) => r.drawn || r.durationMin === fastest || r.durationMin <= cap);
+  const unique = kept.filter((r) => !r.drawn && r.durationMin === fastest).length === 1;
   return kept.map((route, i) => {
     const tags = [];
-    if (unique && route.durationMin === fastest) tags.push('fastest');
+    if (route.drawn) tags.push('drawn by you');
+    else if (unique && route.durationMin === fastest) tags.push('fastest');
     if (route.approximate) tags.push('approximate');
     return {
-      id: `opt-${routes.indexOf(route)}`,
+      id: route.drawn ? 'opt-drawn' : `opt-${planned.indexOf(route)}`,
       route,
       ...scoreRoute(route, reports, now),
       ...routeRisk(route, reports, signals, { now, dark }),
@@ -96,7 +99,10 @@ export function useRouteOptions(from, to, reports, ctx = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from?.[0], from?.[1], to?.[0], to?.[1]]);
 
-  const { signals, dark, maxDetourPct } = ctx;
-  const options = useMemo(() => describeOptions(routes, reports, { signals, dark, maxDetourPct }), [routes, reports, signals, dark, maxDetourPct]);
+  const { signals, dark, maxDetourPct, drawn } = ctx;
+  const options = useMemo(
+    () => describeOptions(drawn ? [drawn, ...routes] : routes, reports, { signals, dark, maxDetourPct }),
+    [routes, reports, signals, dark, maxDetourPct, drawn],
+  );
   return { options, state };
 }

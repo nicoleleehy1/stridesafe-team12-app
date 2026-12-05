@@ -1,4 +1,5 @@
 // Stroke icons matching the Adaptive Map icon sheet (24 × 24, 1.8 stroke).
+import { GROUP_ICON_SVG } from '../data/groupIcons.js';
 const base = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 
 export const IconClipboard = (p) => (
@@ -65,3 +66,35 @@ export function IconTurn({ turn = 'straight', size = 34 }) {
     </svg>
   );
 }
+
+// Icon for an alert group (categories.js GROUPS).
+export function GroupIcon({ group, size = 22, strokeWidth = 1.8 }) {
+  return (
+    <svg
+      width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden
+      dangerouslySetInnerHTML={{ __html: GROUP_ICON_SVG[group] || GROUP_ICON_SVG.other }}
+    />
+  );
+}
+export const IconExternal = (p) => (
+  <svg {...base} width={18} height={18} {...p}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+);
+export const IconDraw = (p) => (
+  <svg {...base} {...p}><path d="M4 18c2.5-4 5-5 7-3s4.5 1 6-2 2-6 3-7" /><circle cx="4" cy="18" r="1.6" /><circle cx="20" cy="6" r="1.6" /></svg>
+);
+export const IconUndo = (p) => (
+  <svg {...base} {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+);
+export const IconBrief = (p) => (
+  <svg {...base} {...p}><rect x="4" y="3.5" width="16" height="17" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
+);
+export const IconTrain = (p) => (
+  <svg {...base} {...p}><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 11h14M9 21l1.5-4M15 21l-1.5-4" /><circle cx="9" cy="14" r=".6" /><circle cx="15" cy="14" r=".6" /></svg>
+);
+export const IconBus = (p) => (
+  <svg {...base} {...p}><rect x="4" y="3.5" width="16" height="14" rx="2.5" /><path d="M4 10h16M7 17.5V20M17 17.5V20" /><circle cx="8" cy="14" r=".6" /><circle cx="16" cy="14" r=".6" /></svg>
+);
+export const IconScooter = (p) => (
+  <svg {...base} {...p}><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.5 18h7M15 5h2l1.5 10.5M13 5h4" /></svg>
+);

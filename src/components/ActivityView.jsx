@@ -1,14 +1,12 @@
 // 10 · Walk activity (with the AI cost ledger and failure log the course
-// requires), Nearby alerts page, and the full-screen walk settings.
+// requires) and the full-screen walk settings. The Nearby list became the
+// time-of-day brief (BriefPage.jsx).
 import { useState } from 'react';
 import iconBack from '../assets/figma/icon-back.svg';
-import { categoryInfo } from '../data/categories.js';
 import { fmtCost } from '../lib/api.js';
-import { fmtDistance } from '../lib/format.js';
 import { timeAgo } from '../lib/media.js';
 import { eventStore, failureStore, ledgerStore, resetAll, settingsStore, totalCost, useStore } from '../lib/store.js';
 import { Btn, Sheet } from './Chrome.jsx';
-import { IconPin } from './Icons.jsx';
 
 const TONIGHT_MS = 12 * 3600 * 1000;
 
@@ -80,46 +78,6 @@ export function ActivitySheet({ onClose }) {
         {view === 'walk' ? <Btn onClick={onClose}>Back to map</Btn> : <Btn kind="secondary" onClick={() => setView('walk')}>Back to activity</Btn>}
       </div>
     </Sheet>
-  );
-}
-
-const URGENT = new Set(['emergency_activity', 'loud_disturbance']);
-
-export function NearbyPage({ reports, placeOf, onSelect, rail }) {
-  const [filter, setFilter] = useState('all');
-  const list = reports
-    .filter((r) => filter === 'all' || URGENT.has(r.category))
-    .sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0));
-  return (
-    <div className="page" role="region" aria-label="Nearby alerts">
-      <div className="page-head">
-        <h1>Nearby alerts</h1>
-        <div className="loc-line"><IconPin width={14} height={14} /> Within 0.5 mi of your route</div>
-        <div className="chips">
-          <button className={`chip sm ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>All alerts</button>
-          <button className={`chip sm ${filter === 'urgent' ? 'on' : ''}`} onClick={() => setFilter('urgent')}>Urgent</button>
-        </div>
-      </div>
-      {rail}
-      <div className="list-meta"><span>{list.length} nearby report{list.length === 1 ? '' : 's'}</span><span>Nearest first</span></div>
-      {list.map((r) => {
-        const info = categoryInfo(r.category);
-        const urgent = URGENT.has(r.category) && r.severity >= 2;
-        return (
-          <button key={r.id} className="alert-card" onClick={() => onSelect(r.id)}>
-            <span className={`alert-tile ${urgent ? 'urgent' : ''}`}>{info.icon}</span>
-            <span>
-              <div className="alert-title">{r.title}</div>
-              <div className="alert-street">{placeOf(r.coord)}</div>
-              <div className="alert-meta">
-                {[urgent ? 'Urgent' : 'Caution', r.distanceM != null ? `${fmtDistance(r.distanceM)} from route` : null, timeAgo(r.createdAt), r.confirmations ? `${r.confirmations} confirmed` : null].filter(Boolean).join(', ')}
-              </div>
-            </span>
-          </button>
-        );
-      })}
-      <p className="page-foot">Community reports and DataSF city data. Seeded reports are demo data, not live emergency data.</p>
-    </div>
   );
 }
 

@@ -61,10 +61,29 @@ Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 - [x] Shared draft review: edit category, severity, title and details; AI label plus confidence; edits are marked "edited by reporter"
 - [x] Failure path keeps the photo and offers "Describe it myself"; a "no hazard" result is flagged for the user
 
+### Map, alerts and drawn routes (2026-12-02)
+- [x] Normal route (no detour) drawn in light yellow `#FFEDC2`; detours and safer routes stay amber
+- [x] Alerts grouped into six types (Police and emergency, Noise and crowds, Dark streets, Street work and closures, Sidewalk hazards, Other), each with a stroke icon; emoji removed
+- [x] Nearby alerts: "Recent news" (last 24 h, newest first) and "All alerts" (grouped by type, nearest first)
+- [x] Every alert sheet shows its source; DataSF alerts link out to the dataset page on data.sf.gov
+- [x] Draw your own route: trace "Go this way" and "Blocked" lines on the map; the router passes through the first and stays out of a corridor around the second (Valhalla limits: 10 locations, 100 polygon vertices). The drawn route joins Compare routes, scored like the others and exempt from the detour cap
+- [x] Drawn lines snap to walkable streets and paths (Valhalla trace_route, map_snap) before they count; a line that matches no street is removed with a message
+- [x] Settings is a full screen; "·" separators removed from the UI
+
+### Time-of-day brief (2026-12-04)
+- [x] "Brief" replaces Nearby on the side rail: a full-width Morning / Afternoon / Evening brief with a plain-language summary, the latest 12 hours as stories (photo when one exists, otherwise a tinted group icon), folders for every open alert by type, and an "Earlier this week" list
+- [x] 311 streetlight cases carry their photo when the city stores a direct image link (spotmobile); form-download links are skipped
+- [x] Police calls in the last 12 hours within ~300 m of the walk are counted in the summary (never shown as pins after 3 hours)
+
 ## Verified
+- Transit and scooters (2026-12-04) at 375×812: the brief's "Rides near you" lists Civic Center BART and three Muni stops with live 511 departures, plus Lime scooters and Bay Wheels e-bikes nearby. Compare sheet to Alamo Square shows the walk, three Muni trips ($3 fare, leave times) and two scooter options, re-ranked by Safest / Fastest / Cheapest; picking a bus trip offers "Open in Google Maps"
+- Shared reports against the live Supabase project (2026-12-04): a report posted in the app reached the database; a vote from a second device showed up in the app live (confirmations 0 → 1); duplicate votes are refused; the server sets the 90 min expiry; edits through the API are blocked; undo works only for the posting device. Undone reports leave other devices on the next two-minute reload (Realtime does not deliver deletes under these security rules). Test rows were removed
+- `npm test` passes 44/44
+- Brief at 375×812: summary, lead story with a 311 photo, folder grid and folder view, Earlier this week; test reports were removed afterwards
+- Drawn route, groups, Nearby tabs and source links (2026-12-02) at 375×812: a "Go this way" line along Polk and a "Blocked" line on Van Ness produced a 23 min route via Polk; Nearby tabs and the DataSF link (data.sf.gov/d/8x25-yybr) work
 - Bottom sheets (2026-12-02): every sheet is full width and takes the nav bar's place; tapping the dimmed map closes it (the usual walk and a pre-walk detour offer tuck away instead, and the Map tab brings them back). A detour offer mid-walk still needs an answer. Checked at 375×812.
 - Live model calls with the OpenRouter key (2026-12-02): report merger (gemini-2.5-flash-lite, ~1 s, $0.0001), photo analysis and audio analysis (gemini-3.8-flash, 3–4 s, $0.001–0.002). gemini-2.5-flash was retired on OpenRouter, so audio and vision moved to gemini-3.8-flash
-- `npm run build` passes; `npm test` passes 24/24
+- `npm run build` passes
 - Destination flow checked in the browser at 393×852: search "Zuni Cafe" → compare (Van Ness vs Franklin, live report counts) → pick Franklin → Start walk turns onto Franklin St; reload keeps the destination; Choose on map names the tapped address
 - `/api/datasf` returns live SFPD calls and 311 cases for the demo area
 - Frame 3 screens checked in the browser at 393×852: usual walk, detour suggestion, take detour, sound permission, walking + turn card, report chooser, what did you notice, review, report posted, nearby alerts

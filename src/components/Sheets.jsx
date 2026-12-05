@@ -2,17 +2,17 @@
 // Numbers in comments match the frame names (01 Your usual walk, 04 Detour
 // suggestion, 06 Sound report, ...).
 import { useEffect, useState } from 'react';
-import { categoryInfo, MANUAL_CATEGORIES } from '../data/categories.js';
+import { categoryInfo, DATA_SOURCES, groupOf, MANUAL_CATEGORIES } from '../data/categories.js';
 import { etaClock, fmtDistance } from '../lib/format.js';
 import { timeAgo, timeUntil } from '../lib/media.js';
 import { AiLabel, Btn, Sheet } from './Chrome.jsx';
-import { IconEdit } from './Icons.jsx';
+import { GroupIcon, IconEdit, IconExternal } from './Icons.jsx';
 
 export const LOW_CONFIDENCE = 0.6;
 const IMPACT = { 1: 'Minor impact on walking', 2: 'Moderate impact on walking', 3: 'Serious impact on walking' };
 
 /* 01 · Your usual walk */
-export function UsualWalkSheet({ commute, usual = true, route, status, onStart, onEdit }) {
+export function UsualWalkSheet({ commute, usual = true, route, status, onStart, onEdit, onDraw }) {
   return (
     <Sheet label={usual ? 'Your usual walk' : 'Your walk'}>
       <h2>{usual ? 'Your usual walk' : 'Your walk'}</h2>
@@ -27,6 +27,7 @@ export function UsualWalkSheet({ commute, usual = true, route, status, onStart, 
       </p>
       <div className="actions">
         <Btn onClick={onStart} disabled={!route}>Start walk</Btn>
+        {onDraw && <Btn kind="secondary" onClick={onDraw}>Draw a different route</Btn>}
         <Btn kind="link" onClick={onEdit}>Edit route &amp; schedule</Btn>
       </div>
     </Sheet>
@@ -315,6 +316,29 @@ export function PostedSheet({ report, place, walking, onBack, onUndo }) {
 }
 
 /* 09 · Still there? (also used when tapping a report pin) */
+// Where an alert's data comes from, with a link out of the app for city data.
+function ReportSource({ report }) {
+  const src = report.official ? DATA_SOURCES[report.dataset] : null;
+  if (src) {
+    return (
+      <a className="source-row" href={src.url} target="_blank" rel="noopener noreferrer" aria-label={`Open the source on DataSF: ${src.label}`}>
+        <GroupIcon group={groupOf(report.category)} size={18} />
+        <span className="grow">Source: DataSF<span className="muted">{src.label}</span></span>
+        <IconExternal />
+      </a>
+    );
+  }
+  return (
+    <div className="source-row">
+      <GroupIcon group={groupOf(report.category)} size={18} />
+      <span className="grow">
+        Source: {report.seeded ? 'demo data' : 'walkers using Adaptive Map'}
+        <span className="muted">{report.mine ? 'You posted this report.' : 'Reported in the app, not by the city.'}</span>
+      </span>
+    </div>
+  );
+}
+
 export function ConfirmSheet({ report, place, prompt, onStill, onFixed, onSkip }) {
   const info = categoryInfo(report.category);
   const question = {
@@ -332,12 +356,13 @@ export function ConfirmSheet({ report, place, prompt, onStill, onFixed, onSkip }
       <div className="gap-s" />
       <p className="cap">
         {report.official
-          ? `${info.label}: ${report.dataset === 'gnap-fj3t' ? 'SFPD dispatched call' : 'SF 311 case'} ${timeAgo(report.createdAt)}, from DataSF${report.confirmations ? `, confirmed by ${report.confirmations}` : ''}`
+          ? `${info.label}, ${timeAgo(report.createdAt)}${report.confirmations ? `, confirmed by ${report.confirmations}` : ''}`
           : `${info.label}, reported ${timeAgo(report.createdAt)} by ${people} ${people === 1 ? 'person' : 'people'}${report.seeded ? ' (demo data)' : ''}`}
       </p>
       {report.photo && <img className="photo" src={report.photo} alt="Reported condition" />}
       {!prompt && report.description && <p className="body" style={{ marginTop: 10 }}>{report.description}</p>}
       {report.aiGenerated && <AiLabel confidence={report.confidence} model={report.model} />}
+      <ReportSource report={report} />
       <div className="gap-m" />
       <p className="cap">{report.mine ? 'You posted this. Your identity is never shown.' : 'Your update keeps this report useful.'}</p>
       {!report.mine && (

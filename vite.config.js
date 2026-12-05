@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   for (const [k, v] of Object.entries(env)) if (!(k in process.env)) process.env[k] = v;
   return {
     plugins: [react(), devApi()],
+    // NEXT_PUBLIC_ keeps the names Vercel's Supabase integration uses.
+    envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     server: { host: true },
   };
 });

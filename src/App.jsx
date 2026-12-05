@@ -5,26 +5,31 @@ import {
   AnalyzingSheet, ArrivedSheet, ConfirmSheet, DetourSheet, ListenPermissionSheet, ListeningSheet, MicOffSheet, NoticeSheet,
   PostedSheet, ReportChooser, ReviewSheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
 } from './components/Sheets.jsx';
-import { ActivitySheet, NearbyPage, SettingsSheet } from './components/ActivityView.jsx';
-import { CompareRoutesSheet, DestinationQuery, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
+import { ActivitySheet, SettingsSheet } from './components/ActivityView.jsx';
+import { BriefPage } from './components/BriefPage.jsx';
+import { CompareRoutesSheet, DestinationQuery, DrawHintBar, DrawRouteSheet, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
 import { DEMO_COMMUTE } from './data/seed.js';
-import { categoryInfo } from './data/categories.js';
+import { categoryInfo, groupOf } from './data/categories.js';
+import { GroupIcon } from './components/Icons.jsx';
 import { callApi } from './lib/api.js';
 import { NEAR_ROUTE_M, ON_ROUTE_M } from './lib/hazards.js';
 import { distanceToLine, haversine } from './lib/geo.js';
 import { rememberPlace, reversePlace, SF_BBOX } from './lib/geocode.js';
+import { avoidPolygons, preferWaypoints, touchesAvoided, traceShape } from './lib/drawnRoute.js';
 import { useOfficialReports } from './lib/officialReports.js';
+import { getDrawnRoute, snapToPaths } from './lib/routing.js';
 import { isDark } from './lib/sun.js';
 import { defaultOption, useRouteOptions } from './lib/useRouteOptions.js';
 import { nextManeuver, streetNear } from './lib/format.js';
 import { resizeImage, speak } from './lib/media.js';
 import { placeName, usePlacesVersion } from './lib/places.js';
 import {
-  activeReports, addReport, confirmReport, dismissReport, ledgerStore, logEvent, removeReport, reportStore, settingsStore, useStore,
+  activeReports, addReport, confirmReport, dismissReport, ledgerStore, logEvent, logFailure, removeReport, reportStore, settingsStore, useStore,
 } from './lib/store.js';
 import { useAdaptiveRoute } from './lib/useAdaptiveRoute.js';
 import { makeVoiceConfirm, useAudioReporting } from './lib/useAudioReporting.js';
 import { useWalk } from './lib/useWalk.js';
+import { pushReport, pushVote, startSharing, undoShared } from './lib/sharedReports.js';
 
 const CONFIRM_PROMPT_M = 45;
 
@@ -41,8 +46,12 @@ export default function App() {
   useStore(ledgerStore);
   const settings = useStore(settingsStore);
 
+  // Shared reports from other walkers (Supabase), live.
+  useEffect(() => startSharing(), []);
+
   // Re-filter expiries once a minute.
   const [tick, setTick] = useState(0);
+
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 60000);
     return () => clearInterval(id);
@@ -60,7 +69,8 @@ export default function App() {
   const route = useAdaptiveRoute(commute, scoringReports);
 
   /* ---------- Figma 11 / 12: find a destination, compare routes ---------- */
-  // find = null | { step: 'search' | 'pick' | 'compare', query, start, place, selected }
+  // find = null | { step: 'search' | 'pick' | 'compare' | 'draw', query, start, place, selected,
+  //                strokes, kind, drawn }  (draw: the walker traces streets to prefer or avoid)
   const [find, setFind] = useState(null);
   const [pendingStart, setPendingStart] = useState(false);
   // Live DataSF reports around the current walk and any destination being compared.
@@ -68,8 +78,9 @@ export default function App() {
     [route.usual?.coords, find?.place ? [find.start.coord, find.place.coord] : null],
     { enabled: settings.cityData !== false },
   );
-  const compare = useRouteOptions(find?.step === 'compare' ? find.start.coord : null, find?.step === 'compare' ? find.place.coord : null, scoringReports, {
-    signals: official.signals, dark, maxDetourPct: settings.maxDetourPct,
+  const comparing = find?.step === 'compare' || find?.step === 'draw';
+  const compare = useRouteOptions(comparing ? find.start.coord : null, comparing ? find.place.coord : null, scoringReports, {
+    signals: official.signals, dark, maxDetourPct: settings.maxDetourPct, drawn: find?.drawn,
   });
   const selectedOption = compare.options.find((o) => o.id === find?.selected) || null;
   useEffect(() => {
@@ -182,6 +193,51 @@ export default function App() {
     const named = await reversePlace(coord, find?.start.coord);
     setFind((f) => (f?.place?.coord === coord ? { ...f, place: named } : f));
   }
+  /* ---------- draw your own route ---------- */
+  function openDraw(from = find) {
+    setSheet(null);
+    setPanel('main');
+    setFind({ ...from, step: 'draw', strokes: from.strokes || [], kind: from.kind || 'prefer', busy: false, error: null });
+  }
+  function drawFromCommute() {
+    openDraw({ query: '', start: commute.start, place: { id: 'commute', name: commute.end.label, where: '', coord: commute.end.coord }, selected: null });
+  }
+  // Each traced line is snapped onto streets and paths before it counts, so a
+  // drawing can't cut through buildings. Until the snap returns it shows faded.
+  const strokeSeq = useRef(0);
+  async function addStroke(raw) {
+    const id = ++strokeSeq.current;
+    setFind((f) => f && { ...f, strokes: [...f.strokes, { ...raw, id, snapping: true }], error: null });
+    try {
+      const points = await snapToPaths(traceShape(raw.points));
+      setFind((f) => f && { ...f, strokes: f.strokes.map((st) => (st.id === id ? { ...st, points, snapping: false } : st)) });
+    } catch (err) {
+      logFailure({ callType: 'Routing', whatWasWrong: `Snapping a drawn line failed: ${err.message}`, howUiHandled: 'Removed the line and asked the walker to trace along a street.' });
+      setFind((f) => f && {
+        ...f,
+        strokes: f.strokes.filter((st) => st.id !== id),
+        error: 'That line doesn’t follow a street or path. Trace along a street on the map.',
+      });
+    }
+  }
+
+  async function makeDrawnRoute() {
+    const f = find;
+    const from = f.start.coord;
+    const to = f.place.coord;
+    setFind((x) => x && { ...x, busy: true, error: null });
+    try {
+      const drawn = await getDrawnRoute(from, to, preferWaypoints(f.strokes, from, to), avoidPolygons(f.strokes));
+      const blocked = f.strokes.filter((st) => st.kind === 'avoid').length;
+      logEvent('Drew a route', `${drawn.durationMin} min${blocked ? `, around ${blocked} blocked street${blocked === 1 ? '' : 's'}` : ''}`);
+      setFind((x) => x && { ...x, step: 'compare', drawn, selected: 'opt-drawn', busy: false });
+      if (touchesAvoided(drawn, f.strokes)) notify('There was no way fully around one of the blocked streets. Check the route before you go.');
+    } catch (err) {
+      logFailure({ callType: 'Routing', whatWasWrong: `Drawn route failed: ${err.message}`, howUiHandled: 'Kept the drawing and asked the walker to adjust it.' });
+      setFind((x) => x && { ...x, busy: false, error: 'No walking route fits that drawing. Try tracing closer to the streets, or remove a blocked line.' });
+    }
+  }
+
   function startFromCompare() {
     const place = find.place;
     const chosen = selectedOption || compare.options[0];
@@ -272,11 +328,13 @@ export default function App() {
   /* ---------- posting ---------- */
   function post(draft) {
     const report = addReport(draft);
+    pushReport(report);
     logEvent(`${categoryInfo(report.category).label} report posted`, placeOf(report.coord));
     setSheet({ type: 'posted', report });
   }
   function undo(report) {
     removeReport(report.id);
+    undoShared(report.id);
     logEvent('Report undone', report.title);
     setSheet(null);
     notify('Report removed.');
@@ -304,7 +362,7 @@ export default function App() {
   // City data is dense (dozens of 311 cases per square mile), so the map and
   // Nearby list only show official reports close to the routes on screen.
   const lines = useMemo(
-    () => (find?.step === 'compare' ? compare.options.map((o) => o.route.coords) : [route.usual?.coords, route.alt?.coords]).filter(Boolean),
+    () => (comparing ? compare.options.map((o) => o.route.coords) : [route.usual?.coords, route.alt?.coords]).filter(Boolean),
     [find?.step, compare.options, route.usual, route.alt],
   );
   const markerReports = useMemo(
@@ -366,12 +424,30 @@ export default function App() {
     content = (
       <CompareRoutesSheet
         place={find.place}
+        from={find.start?.coord}
         compare={{ ...compare, sourcesNote: officialNote(official, dark) }}
         selected={find.selected}
         onSelect={(id) => setFind((f) => ({ ...f, selected: id }))}
         onStart={startFromCompare}
-        onChange={() => setFind((f) => ({ ...f, step: 'search', place: null, selected: null }))}
+        onChange={() => setFind((f) => ({ ...f, step: 'search', place: null, selected: null, drawn: null, strokes: [] }))}
+        onDraw={() => openDraw()}
         onRecenter={() => setRecenterKey((k) => k + 1)}
+      />
+    );
+  } else if (find?.step === 'draw') {
+    dim = false; // the map is the canvas
+    content = (
+      <DrawRouteSheet
+        kind={find.kind}
+        onKind={(kind) => setFind((f) => ({ ...f, kind }))}
+        count={find.strokes.length}
+        snapping={find.strokes.some((st) => st.snapping)}
+        onUndo={() => setFind((f) => ({ ...f, strokes: f.strokes.slice(0, -1), error: null }))}
+        onClear={() => setFind((f) => ({ ...f, strokes: [], error: null }))}
+        onMake={makeDrawnRoute}
+        busy={find.busy}
+        error={find.error}
+        onCancel={() => setFind((f) => (f.place.id === 'commute' && !f.drawn ? null : { ...f, step: 'compare' }))}
       />
     );
   } else if (s?.type === 'permission') {
@@ -435,8 +511,8 @@ export default function App() {
         report={selectedReport}
         place={placeOf(selectedReport.coord)}
         prompt={s.prompt}
-        onStill={() => { confirmReport(selectedReport.id); logEvent('Confirmed a report', selectedReport.title); notify('Thanks. The report stays up.'); closeSheet(); }}
-        onFixed={() => { dismissReport(selectedReport.id); logEvent('Marked a report fixed', selectedReport.title); notify('Thanks. Marked as fixed.'); closeSheet(); }}
+        onStill={() => { confirmReport(selectedReport.id); pushVote(selectedReport.id, 'still'); logEvent('Confirmed a report', selectedReport.title); notify('Thanks. The report stays up.'); closeSheet(); }}
+        onFixed={() => { dismissReport(selectedReport.id); pushVote(selectedReport.id, 'cleared'); logEvent('Marked a report fixed', selectedReport.title); notify('Thanks. Marked as fixed.'); closeSheet(); }}
         onSkip={closeSheet}
       />
     );
@@ -448,7 +524,7 @@ export default function App() {
         <h2>On your route</h2>
         {onRoute.length === 0 ? <p className="sub">Nothing reported on your route right now.</p> : onRoute.map((r) => (
           <button key={r.id} className="alert-card" onClick={() => setSheet({ type: 'confirm', id: r.id })}>
-            <span className="alert-tile">{categoryInfo(r.category).icon}</span>
+            <span className="alert-tile"><GroupIcon group={groupOf(r.category)} size={18} /></span>
             <span><div className="alert-title">{r.title}</div><div className="alert-street">{placeOf(r.coord)}</div></span>
           </button>
         ))}
@@ -458,7 +534,7 @@ export default function App() {
     content = <ActivitySheet onClose={closeSheet} />;
   } else if (s?.type === 'settings') {
     screen = <SettingsSheet onClose={closeSheet} />; // a full screen, not a sheet
-  } else if (showingOffer && !tucked) {
+  } else if (showingOffer && !tucked && panel !== 'nearby') {
     // Before a walk, tapping the map tucks the offer away (the Map tab brings it
     // back). Mid-walk a detour needs an answer, so the map tap does nothing.
     dismiss = walk.active ? null : () => setTucked(true);
@@ -473,15 +549,27 @@ export default function App() {
     content = null;
   } else {
     dismiss = () => setTucked(true);
-    content = <UsualWalkSheet commute={commute} usual={commute.id === DEMO_COMMUTE.id} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} />;
+    content = <UsualWalkSheet commute={commute} usual={commute.id === DEMO_COMMUTE.id} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} onDraw={drawFromCommute} />;
   }
 
   const finding = Boolean(find);
   // A sheet from the bottom takes the nav bar's place; the bar comes back when it closes.
   const showNav = !screen && (panel === 'nearby' || (!finding && !walk.active && !content));
   const others = compare.options.filter((o) => o.id !== find?.selected);
-  const mapStart = find?.step === 'compare' ? find.start : commute.start;
-  const mapEnd = find?.step === 'compare' ? { label: find.place.name, coord: find.place.coord } : commute.end;
+  const mapStart = comparing ? find.start : commute.start;
+  const mapEnd = comparing ? { label: find.place.name, coord: find.place.coord } : commute.end;
+  const drawingStep = find?.step === 'draw';
+  // The normal (direct) route is light yellow; any detour or safer route is amber.
+  const routeTone = find?.step === 'compare'
+    ? (selectedOption && selectedOption.id !== 'opt-0' ? 'detour' : 'normal')
+    : route.using === 'alt' || altPreview ? 'detour' : 'normal';
+  // Police calls in the last 12 hours within ~300 m of the walk, for the brief.
+  const recentCalls = useMemo(() => {
+    const line = route.active?.coords || route.usual?.coords;
+    if (!line) return 0;
+    const since = Date.now() - 12 * 3600 * 1000;
+    return official.signals.filter((x) => x.kind === 'dispatch' && x.at >= since && distanceToLine(x.coord, line) <= 300).length;
+  }, [official.signals, route.active, route.usual]);
   const rail = <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />;
 
   return (
@@ -489,12 +577,18 @@ export default function App() {
       <MapView
         start={mapStart}
         end={mapEnd}
-        activeCoords={find?.step === 'compare' ? selectedOption?.route.coords : altPreview || route.active?.coords}
-        usualCoords={find?.step === 'compare' ? others[0]?.route.coords : showUsual ? route.usual?.coords : null}
-        routeLabel={find?.step === 'compare' ? null : route.using === 'alt' || altPreview ? 'Safer route' : null}
+        activeCoords={drawingStep ? null : find?.step === 'compare' ? selectedOption?.route.coords : altPreview || route.active?.coords}
+        usualCoords={drawingStep ? compare.options.find((o) => o.id === 'opt-0')?.route.coords : find?.step === 'compare' ? others[0]?.route.coords : showUsual ? route.usual?.coords : null}
+        routeLabel={find?.step === 'compare' || drawingStep ? null : route.using === 'alt' || altPreview ? 'Safer route' : null}
+        routeTone={routeTone}
         zones={find ? null : route.decision?.zones}
         onMapPick={find?.step === 'pick' ? pickOnMap : null}
-        padBottom={find?.step === 'compare' ? 540 : 430}
+        drawing={drawingStep ? {
+          kind: find.kind,
+          strokes: find.strokes,
+          onStroke: addStroke,
+        } : null}
+        padBottom={find?.step === 'compare' ? 540 : drawingStep ? 330 : 430}
         reports={markerReports}
         labelIds={avoidedIds}
         user={walk.pos}
@@ -515,6 +609,7 @@ export default function App() {
       {find?.step === 'search' && (
         <DestinationQuery value={find.query} onChange={(q) => setFind((f) => ({ ...f, query: q }))} onBack={() => setFind(null)} />
       )}
+      {drawingStep && <DrawHintBar kind={find.kind} onCancel={() => setFind(null)} />}
       {find?.step === 'pick' && <PickOnMapBar onCancel={() => setFind((f) => ({ ...f, step: 'search' }))} />}
       {!finding && (walk.active ? <TurnCard maneuver={maneuver} /> : panel !== 'nearby' && <SearchPill destination={commute.end.label} usual={commute.id === DEMO_COMMUTE.id} onClick={openFind} />)}
       {!finding && panel !== 'nearby' && rail}
@@ -533,7 +628,15 @@ export default function App() {
       {walk.gpsError && <div className="banner">Location: {walk.gpsError}</div>}
 
       {panel === 'nearby' && (
-        <NearbyPage reports={markerReports} placeOf={placeOf} onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }} rail={rail} />
+        <BriefPage
+          reports={markerReports}
+          recentCalls={recentCalls}
+          destination={commute.end.label}
+          here={currentCoord()}
+          placeOf={placeOf}
+          onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }}
+          onClose={() => setPanel('main')}
+        />
       )}
 
       <div className={`sheet-layer ${find?.step === 'search' ? 'find-layer' : ''}`}>{content}</div>

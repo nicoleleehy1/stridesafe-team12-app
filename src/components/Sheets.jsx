@@ -93,8 +93,8 @@ export function WalkingCard({ walk, route, commute, onReport, onEnd, collapsed, 
       <div className="facts" style={{ marginBottom: 12 }}>
         <div className="fact"><b>{etaClock(mins)}</b><span>Arrival</span></div>
         <div className="fact"><b>{fmtDistance(walk.remainingM)}</b><span>Left</span></div>
-        <button className="fact" style={{ border: 'none', textAlign: 'left', color: 'inherit' }} onClick={onReport}>
-          <b style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconCamera width={18} height={18} /> Report</b><span>Something here</span>
+        <button className="fact fact-action" onClick={onReport}>
+          <IconCamera width={18} height={18} /> Report
         </button>
       </div>
     </Sheet>

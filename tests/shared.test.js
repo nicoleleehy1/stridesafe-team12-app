@@ -28,3 +28,10 @@ test('merging keeps my vote marks and adds new reports', () => {
   assert.equal(out[0].confirmations, 3);
   assert.equal(out[0].confirmedByMe, true);
 });
+
+test('a full reload drops shared reports that are gone, keeps the rest', () => {
+  const list = [{ id: 'seed' }, { id: 'old', shared: true }, { id: 'kept', shared: true, dismissedByMe: true }];
+  const out = mergeShared(list, [{ id: 'kept', shared: true }], { complete: true });
+  assert.deepEqual(out.map((r) => r.id), ['seed', 'kept']);
+  assert.equal(out[1].dismissedByMe, true);
+});

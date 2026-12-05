@@ -74,9 +74,13 @@ export function fromRow(row, device) {
 }
 
 // Merge shared rows into the local list, keeping this device's own vote marks.
-export function mergeShared(list, incoming) {
-  const byId = new Map(list.map((r, i) => [r.id, i]));
-  const out = list.slice();
+// With `complete`, `incoming` is every open shared report, so shared reports
+// missing from it (undone, or expired on the server) are dropped.
+export function mergeShared(list, incoming, { complete = false } = {}) {
+  const ids = new Set(incoming.map((r) => r.id));
+  const base = complete ? list.filter((r) => !r.shared || ids.has(r.id)) : list;
+  const byId = new Map(base.map((r, i) => [r.id, i]));
+  const out = base.slice();
   for (const r of incoming) {
     const i = byId.get(r.id);
     if (i == null) out.push(r);
@@ -105,23 +109,37 @@ export async function pushVote(id, vote) {
 }
 
 let started = false;
+const RELOAD_MS = 2 * 60 * 1000;
 
-// Loads open shared reports, then keeps them live. Returns a stop function.
+// Loads open shared reports, then keeps them live. Realtime brings new
+// reports and votes at once; a reload every two minutes (and when the app
+// comes back to the front) also catches undone reports and anything missed
+// while offline. Returns a stop function.
 export function startSharing() {
   if (!db || started) return () => {};
   started = true;
   const device = deviceId();
+  let reported = false;
 
-  (async () => {
+  async function load() {
     const { data, error } = await db
       .from('reports')
       .select('*')
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending: false })
       .limit(500);
-    if (error) return failed('Could not load shared reports', error);
-    reportStore.set((list) => mergeShared(list, data.map((row) => fromRow(row, device))));
-  })();
+    if (error) {
+      if (!reported) failed('Could not load shared reports', error);
+      reported = true;
+      return;
+    }
+    reported = false;
+    reportStore.set((list) => mergeShared(list, data.map((row) => fromRow(row, device)), { complete: data.length < 500 }));
+  }
+  load();
+  const timer = setInterval(load, RELOAD_MS);
+  const onVisible = () => document.visibilityState === 'visible' && load();
+  document.addEventListener('visibilitychange', onVisible);
 
   const channel = db
     .channel('reports-live')
@@ -135,6 +153,8 @@ export function startSharing() {
 
   return () => {
     started = false;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVisible);
     db.removeChannel(channel);
   };
 }

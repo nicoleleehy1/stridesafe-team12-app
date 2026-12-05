@@ -361,3 +361,16 @@ a.source-row:active { opacity: .7; }
 .brief-thumb { width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center; object-fit: cover; }
 .brief-dot { width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center; }
 .brief-foot { font-size: 12px; color: var(--soft-ink); line-height: 1.5; text-align: center; margin: 28px 12px 0; }
+
+/* Transit and scooters in the compare sheet */
+.seg.ways { margin: 6px 0 10px; }
+.seg.priority { margin-bottom: 4px; }
+.other-ways .cap { margin-bottom: 8px; }
+a.btn { text-decoration: none; }
+.route-option.trip .route-main { display: flex; align-items: center; gap: 8px; }
+.trip-best { font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; background: var(--ink); color: #fff; border-radius: 6px; padding: 2px 6px; }
+.legs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0; }
+.leg { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 7px; font-size: 12px; font-weight: 500; }
+.leg.walk { background: rgba(26, 24, 20, .06); color: var(--soft-ink); }
+.leg.ride { background: var(--ink); color: #fff; }
+.seg.priority .chip { padding: 6px 10px; font-size: 12px; border-radius: 8px; }

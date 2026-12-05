@@ -49,3 +49,24 @@ export function minutesLabel(minutes) {
   const parts = minutes.map((m) => (m === 0 ? 'Now' : String(m)));
   return minutes.every((m) => m === 0) ? 'Now' : `${parts.join(', ')} min`;
 }
+
+// Transit and scooter trips from one place to another (/api/trips).
+export function useTrips(from, to, { enabled = true } = {}) {
+  const key = enabled && from && to ? `${from[0].toFixed(4)},${from[1].toFixed(4)}|${to[0].toFixed(4)},${to[1].toFixed(4)}` : null;
+  const [state, setState] = useState({ status: 'idle', trips: [] });
+  useEffect(() => {
+    if (!key) return undefined;
+    const [f, t] = key.split('|');
+    let cancelled = false;
+    setState({ status: 'loading', trips: [] });
+    fetch(`/api/trips?from=${f}&to=${t}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.errors?.[0]?.error || data.error || `Server error ${res.status}`);
+        if (!cancelled) setState({ status: 'ready', trips: data.trips || [], errors: data.errors || [] });
+      })
+      .catch((err) => !cancelled && setState({ status: 'error', trips: [], error: err.message }));
+    return () => { cancelled = true; };
+  }, [key]);
+  return state;
+}

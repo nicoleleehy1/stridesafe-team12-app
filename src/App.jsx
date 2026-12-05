@@ -424,6 +424,7 @@ export default function App() {
     content = (
       <CompareRoutesSheet
         place={find.place}
+        from={find.start?.coord}
         compare={{ ...compare, sourcesNote: officialNote(official, dark) }}
         selected={find.selected}
         onSelect={(id) => setFind((f) => ({ ...f, selected: id }))}

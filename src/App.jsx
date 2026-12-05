@@ -29,6 +29,7 @@ import {
 import { useAdaptiveRoute } from './lib/useAdaptiveRoute.js';
 import { makeVoiceConfirm, useAudioReporting } from './lib/useAudioReporting.js';
 import { useWalk } from './lib/useWalk.js';
+import { pushReport, pushVote, startSharing, undoShared } from './lib/sharedReports.js';
 
 const CONFIRM_PROMPT_M = 45;
 
@@ -45,8 +46,12 @@ export default function App() {
   useStore(ledgerStore);
   const settings = useStore(settingsStore);
 
+  // Shared reports from other walkers (Supabase), live.
+  useEffect(() => startSharing(), []);
+
   // Re-filter expiries once a minute.
   const [tick, setTick] = useState(0);
+
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 60000);
     return () => clearInterval(id);
@@ -323,11 +328,13 @@ export default function App() {
   /* ---------- posting ---------- */
   function post(draft) {
     const report = addReport(draft);
+    pushReport(report);
     logEvent(`${categoryInfo(report.category).label} report posted`, placeOf(report.coord));
     setSheet({ type: 'posted', report });
   }
   function undo(report) {
     removeReport(report.id);
+    undoShared(report.id);
     logEvent('Report undone', report.title);
     setSheet(null);
     notify('Report removed.');
@@ -503,8 +510,8 @@ export default function App() {
         report={selectedReport}
         place={placeOf(selectedReport.coord)}
         prompt={s.prompt}
-        onStill={() => { confirmReport(selectedReport.id); logEvent('Confirmed a report', selectedReport.title); notify('Thanks. The report stays up.'); closeSheet(); }}
-        onFixed={() => { dismissReport(selectedReport.id); logEvent('Marked a report fixed', selectedReport.title); notify('Thanks. Marked as fixed.'); closeSheet(); }}
+        onStill={() => { confirmReport(selectedReport.id); pushVote(selectedReport.id, 'still'); logEvent('Confirmed a report', selectedReport.title); notify('Thanks. The report stays up.'); closeSheet(); }}
+        onFixed={() => { dismissReport(selectedReport.id); pushVote(selectedReport.id, 'cleared'); logEvent('Marked a report fixed', selectedReport.title); notify('Thanks. Marked as fixed.'); closeSheet(); }}
         onSkip={closeSheet}
       />
     );

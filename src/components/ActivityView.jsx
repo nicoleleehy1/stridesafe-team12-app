@@ -6,9 +6,7 @@ import { fmtCost } from '../lib/api.js';
 import { timeAgo } from '../lib/media.js';
 import { eventStore, failureStore, ledgerStore, resetAll, settingsStore, totalCost, useStore } from '../lib/store.js';
 import { Btn, PageTop, Row, Segmented } from './Chrome.jsx';
-import {
-  IconCube, IconGear, IconLocate, IconMic, IconRoute, IconSpeaker, IconSun, IconTrash, IconWarnCircle, IconWalk,
-} from './Icons.jsx';
+import { IconGear, IconMic } from './Icons.jsx';
 
 const TONIGHT_MS = 12 * 3600 * 1000;
 
@@ -105,24 +103,22 @@ export function SettingsSheet({ onClose, onSound, listening }) {
   const set = (k, v) => settingsStore.set((st) => ({ ...st, [k]: v }));
   const toggle = (k, checked, label) => <input className="toggle" type="checkbox" checked={checked} onChange={(e) => set(k, e.target.checked)} aria-label={label} />;
   return (
-    <section className="page over" role="dialog" aria-label="Settings">
+    <section className="page over settings" role="dialog" aria-label="Settings">
       <PageTop title="Settings" onBack={onClose} />
 
       <p className="section-label">Walking</p>
       <div className="list">
-        <Row icon={<IconSpeaker width={18} height={18} />} title="Spoken alerts" sub="Heads-ups are read aloud so your eyes stay on the street" trail={toggle('voice', s.voice, 'Spoken alerts')} />
-        <Row icon={<IconMic width={18} height={18} />} title="Sound detection" sub="Flags loud sounds while you walk" trail={listening ? 'On' : 'Off'} chevron onClick={onSound} />
-        <div className="list-row" style={{ display: 'block', paddingLeft: 58 }}>
-          <span className="row-icon" style={{ position: 'absolute', left: 14, top: 12 }}><IconRoute width={18} height={18} /></span>
+        <Row title="Spoken alerts" sub="Heads-ups are read aloud so your eyes stay on the street" trail={toggle('voice', s.voice, 'Spoken alerts')} />
+        <Row title="Sound detection" sub="Flags loud sounds while you walk" trail={listening ? 'On' : 'Off'} chevron onClick={onSound} />
+        <div className="list-row" style={{ display: 'block' }}>
           <div className="row-between"><span className="row-title">Longest detour</span><span className="row-sub">+{s.maxDetourPct}%</span></div>
-          <input className="range" type="range" min="10" max="100" step="5" value={s.maxDetourPct} onChange={(e) => set('maxDetourPct', Number(e.target.value))} aria-label="Longest detour" />
+          <input className="range" type="range" min="10" max="100" step="5" style={{ '--fill-pct': `${((s.maxDetourPct - 10) / 90) * 100}%` }} value={s.maxDetourPct} onChange={(e) => set('maxDetourPct', Number(e.target.value))} aria-label="Longest detour" />
         </div>
       </div>
 
       <p className="section-label">Map</p>
       <div className="list">
         <Row
-          icon={<IconSun width={18} height={18} />}
           title="Appearance"
           sub={(s.theme || 'auto') === 'auto' ? 'Dark after sunset, light by day' : null}
           trail={(
@@ -134,7 +130,6 @@ export function SettingsSheet({ onClose, onSound, listening }) {
           )}
         />
         <Row
-          icon={<IconCube width={18} height={18} />}
           title="Map view"
           trail={(
             <span className="segmented" style={{ width: 96 }}>
@@ -144,15 +139,14 @@ export function SettingsSheet({ onClose, onSound, listening }) {
             </span>
           )}
         />
-        <Row icon={<IconWarnCircle width={18} height={18} />} title="Live city data" sub="SFPD dispatched calls and open 311 street cases from DataSF" trail={toggle('cityData', s.cityData !== false, 'Live city data')} />
+        <Row title="Live city data" sub="SFPD dispatched calls and open 311 street cases from DataSF" trail={toggle('cityData', s.cityData !== false, 'Live city data')} />
       </div>
 
       <p className="section-label">Demo</p>
       <div className="list">
-        <Row icon={<IconWalk width={18} height={18} />} title="Demo walk" sub="Move along the route at 10x instead of using GPS" trail={toggle('demoWalk', s.demoWalk, 'Demo walk')} />
-        <Row icon={<IconLocate width={18} height={18} />} title="Usual commute" sub="Office near Van Ness to Powell St BART. Search on the map to walk somewhere else." />
+        <Row title="Demo walk" sub="Move along the route at 10x instead of using GPS" trail={toggle('demoWalk', s.demoWalk, 'Demo walk')} />
+        <Row title="Usual commute" sub="Office near Van Ness to Powell St BART. Search on the map to walk somewhere else." />
         <Row
-          icon={<IconTrash width={18} height={18} />}
           title={<span style={{ color: 'var(--danger)' }}>Reset demo data</span>}
           sub="Reports, activity, AI cost ledger and failure log on this device"
           onClick={() => { if (window.confirm('Reset demo reports, activity, AI cost ledger and failure log on this device?')) resetAll(); }}

@@ -190,7 +190,16 @@ textarea.field { resize: vertical; }
 .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s; }
 .toggle:checked { background: var(--accent); }
 .toggle:checked::after { transform: translateX(20px); }
-.range { width: 100%; accent-color: var(--accent); margin: 10px 0 2px; }
+.range { width: 100%; margin: 12px 0 4px; height: 22px; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.range:focus { outline: none; }
+.range::-webkit-slider-runnable-track { height: 4px; border: none; border-radius: 2px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--fill-pct, 50%) 100% no-repeat, var(--fill-strong); }
+.range::-moz-range-track { height: 4px; border: none; border-radius: 2px; background: var(--fill-strong); }
+.range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border: none; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25), 0 0 0 .5px rgba(0,0,0,.06); }
+.range::-moz-range-thumb { width: 24px; height: 24px; border: none; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+/* Settings: no icons, nothing bold */
+.settings, .settings * { font-weight: 400 !important; }
+.settings .list-row + .list-row::before { left: 14px; }
 
 /* ---------- map chrome ---------- */
 .float { position: absolute; z-index: 5; background: var(--glass); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); box-shadow: var(--shadow-1); }

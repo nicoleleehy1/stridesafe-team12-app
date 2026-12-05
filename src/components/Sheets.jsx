@@ -448,7 +448,7 @@ export function ListeningSheet({ audio, onClose, onUploadClip }) {
       <div className="list plain-rows" style={{ marginTop: 14 }}>
         <div className="list-row" style={{ display: 'block' }}>
           <div className="row-between"><span className="row-title">Sensitivity</span><span className="row-sub">{sensitivity < 0.35 ? 'Very loud only' : sensitivity > 0.7 ? 'Sensitive' : 'Balanced'}</span></div>
-          <input className="range" type="range" min="0" max="1" step="0.05" value={sensitivity} onChange={(e) => setSensitivity(Number(e.target.value))} aria-label="Sensitivity" />
+          <input className="range" type="range" min="0" max="1" step="0.05" style={{ '--fill-pct': `${sensitivity * 100}%` }} value={sensitivity} onChange={(e) => setSensitivity(Number(e.target.value))} aria-label="Sensitivity" />
         </div>
         <label className="list-row" style={{ cursor: 'pointer' }}>
           <span className="row-text"><span className="row-title">Demo: analyze an audio file</span><span className="row-sub">Runs the same AI check on a clip</span></span>

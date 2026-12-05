@@ -304,6 +304,32 @@ a.source-row:active { opacity: .7; }
 .brief-title.sm { font-size: 15px; }
 .brief-meta { font-size: 13px; color: var(--soft-ink); line-height: 1.35; }
 
+/* Rides near you (511 live departures) */
+.transit-list { display: flex; flex-direction: column; gap: 10px; }
+.transit-stop {
+  background: rgba(255, 255, 255, .8); border: 1px solid var(--hair); border-radius: 20px; padding: 14px 14px 6px;
+  box-shadow: 0 1px 2px rgba(26, 24, 20, .03);
+}
+.transit-stop header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.transit-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.transit-icon.bart { background: linear-gradient(135deg, #e0f0ff, #c9e2ff); color: #1d4f86; }
+.transit-icon.muni { background: linear-gradient(135deg, #ffe3dc, #ffd0c4); color: #8a2f1d; }
+.transit-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.transit-name strong { font-size: 15px; font-weight: 500; letter-spacing: -.2px; }
+.transit-name span { font-size: 13px; color: var(--soft-ink); }
+.transit-stop ul { list-style: none; margin: 0; padding: 0; }
+.transit-stop li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--hair); font-size: 14px; }
+.line-badge { flex: none; }
+.line-badge.bart { width: 10px; height: 10px; border-radius: 50%; background: var(--line); margin: 0 7px; box-shadow: 0 0 0 1px rgba(26, 24, 20, .12); }
+.line-badge.muni {
+  min-width: 34px; height: 22px; padding: 0 6px; border-radius: 7px; background: var(--ink); color: #fff;
+  font-size: 12px; font-weight: 600; display: grid; place-items: center;
+}
+.transit-toward { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transit-mins { color: var(--soft-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.transit-mins.soon { color: var(--ink); font-weight: 600; }
+.transit-none { font-size: 13px; color: var(--soft-ink); padding: 8px 0 10px; border-top: 1px solid var(--hair); }
+
 /* Group tints: quiet pastel washes, never alarm red */
 .g-emergency { background: linear-gradient(135deg, #ffe3dc, #ffd0c4); color: #8a2f1d; }
 .g-disturbance { background: linear-gradient(135deg, #ffeccf, #ffdcae); color: #7a4a0a; }

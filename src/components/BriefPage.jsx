@@ -7,6 +7,7 @@ import { fmtDistance } from '../lib/format.js';
 import { timeAgo } from '../lib/media.js';
 import { briefSummary, partOfDay } from '../lib/brief.js';
 import { GroupIcon } from './Icons.jsx';
+import { TransitNearby } from './TransitNearby.jsx';
 
 const H = 3600 * 1000;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -62,7 +63,7 @@ function FolderView({ group, items, placeOf, onSelect, onBack }) {
   );
 }
 
-export function BriefPage({ reports, recentCalls = 0, destination, placeOf, onSelect, onClose, now = Date.now() }) {
+export function BriefPage({ reports, recentCalls = 0, destination, here, placeOf, onSelect, onClose, now = Date.now() }) {
   const [folder, setFolder] = useState(null);
   const part = partOfDay(new Date(now));
   const latest = useMemo(
@@ -113,6 +114,8 @@ export function BriefPage({ reports, recentCalls = 0, destination, placeOf, onSe
               {lead && <Story r={lead} placeOf={placeOf} onSelect={onSelect} lead />}
               {rest.slice(0, 6).map((r) => <Story key={r.id} r={r} placeOf={placeOf} onSelect={onSelect} />)}
             </section>
+
+            <TransitNearby coord={here} />
 
             {folders.length > 0 && (
               <section aria-label="Folders">

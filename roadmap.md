@@ -18,14 +18,15 @@ Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, *
 - [ ] Optional "Send to Berkeley/SF 311" toggle on Review report (design 07)
 
 ## Requested by Nicole (2 Dec), not started
-- [ ] Nearby transport: nearest BART, Muni/bus stops, scooters and car options (511 SF Bay API or OSM stops; ride-hail via Uber/Lyft deep links only)
-- [ ] Mixed-transport comparison (walk + BART/bus + Veo/Lime scooter) with a priority choice (safest, fastest, cheapest). Transit legs need a transit router (Google Routes API or a hosted OpenTripPlanner); scooter locations from the operators' public GBFS feeds; unlocking a scooter happens in the operator's app
+- [x] Nearby transport: nearest BART station and Muni stops with live departures (511) and Lime, Spin and Bay Wheels vehicles (public GBFS), in the brief under "Rides near you". Ride-hail deep links still to do. Veo has no public San Francisco feed listed
+- [x] Mixed-transport comparison (walk + BART/bus + Lime/Spin/Bay Wheels): "Transit and scooters" tab in the compare sheet, Google Routes for transit and bike timing. Next: draw the chosen trip on the map
+  - Original note: (walk + BART/bus + Veo/Lime scooter) with a priority choice (safest, fastest, cheapest). Transit legs need a transit router (Google Routes API or a hosted OpenTripPlanner); scooter locations from the operators' public GBFS feeds; unlocking a scooter happens in the operator's app
 - [x] Snap drawn lines to streets and paths (Valhalla trace_route map matching), so a trace follows the road network and can't cross buildings
 - [x] Alerts in folders by type, plus a "Morning / Afternoon / Evening brief" page of recent incidents and reports, with photos where they exist (walker photos, 311 media_url; police data has no photos)
 - [ ] Live-incident banner at the top of the app; Web Push notifications once there is a server (iOS needs the app added to the Home Screen, 16.4+)
 - [ ] Spoken nearby alerts through AirPods (works today through browser speech while the app is open); trigger-word listening through the AirPods mic while the app is open (screen-locked listening needs a native app)
 
-- [ ] Shared backend: move reports from `localStorage` to Supabase Postgres + PostGIS (`supabase/schema.sql`), with Realtime so walkers see each other's reports
+- [~] Shared backend: reports and votes sync through Supabase with Realtime (`supabase/schema.sql`, `src/lib/sharedReports.js`), localStorage kept as the offline copy. Waiting on the schema being run in the Supabase SQL editor. PostGIS segment join still to do
 - [ ] Hosted TTS model for spoken alerts, keeping browser speech as the fallback, so the 4th model call counts as a speech-output modality
 - [ ] Optional on-device YAMNet pre-filter (TensorFlow.js) to skip model calls on obvious non-events
 - [ ] Offline queue: posts made while offline are marked pending until the server acknowledges them

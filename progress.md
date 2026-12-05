@@ -76,11 +76,14 @@ Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 - [x] Police calls in the last 12 hours within ~300 m of the walk are counted in the summary (never shown as pins after 3 hours)
 
 ## Verified
+- Transit and scooters (2026-12-04) at 375×812: the brief's "Rides near you" lists Civic Center BART and three Muni stops with live 511 departures, plus Lime scooters and Bay Wheels e-bikes nearby. Compare sheet to Alamo Square shows the walk, three Muni trips ($3 fare, leave times) and two scooter options, re-ranked by Safest / Fastest / Cheapest; picking a bus trip offers "Open in Google Maps"
+- Shared reports: code and `supabase/schema.sql` written and unit tested; live test pending until the schema is run in Supabase
+- `npm test` passes 43/43
 - Brief at 375×812: summary, lead story with a 311 photo, folder grid and folder view, Earlier this week; test reports were removed afterwards
 - Drawn route, groups, Nearby tabs and source links (2026-12-02) at 375×812: a "Go this way" line along Polk and a "Blocked" line on Van Ness produced a 23 min route via Polk; Nearby tabs and the DataSF link (data.sf.gov/d/8x25-yybr) work
 - Bottom sheets (2026-12-02): every sheet is full width and takes the nav bar's place; tapping the dimmed map closes it (the usual walk and a pre-walk detour offer tuck away instead, and the Map tab brings them back). A detour offer mid-walk still needs an answer. Checked at 375×812.
 - Live model calls with the OpenRouter key (2026-12-02): report merger (gemini-2.5-flash-lite, ~1 s, $0.0001), photo analysis and audio analysis (gemini-3.8-flash, 3–4 s, $0.001–0.002). gemini-2.5-flash was retired on OpenRouter, so audio and vision moved to gemini-3.8-flash
-- `npm run build` passes; `npm test` passes 32/32
+- `npm run build` passes
 - Destination flow checked in the browser at 393×852: search "Zuni Cafe" → compare (Van Ness vs Franklin, live report counts) → pick Franklin → Start walk turns onto Franklin St; reload keeps the destination; Choose on map names the tapped address
 - `/api/datasf` returns live SFPD calls and 311 cases for the demo area
 - Frame 3 screens checked in the browser at 393×852: usual walk, detour suggestion, take detour, sound permission, walking + turn card, report chooser, what did you notice, review, report posted, nearby alerts

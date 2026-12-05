@@ -26,7 +26,7 @@ Key dates from the brief: **presentation Tue 8 Dec**, **showcase Thu 10 Dec**, *
 - [ ] Live-incident banner at the top of the app; Web Push notifications once there is a server (iOS needs the app added to the Home Screen, 16.4+)
 - [ ] Spoken nearby alerts through AirPods (works today through browser speech while the app is open); trigger-word listening through the AirPods mic while the app is open (screen-locked listening needs a native app)
 
-- [~] Shared backend: reports and votes sync through Supabase with Realtime (`supabase/schema.sql`, `src/lib/sharedReports.js`), localStorage kept as the offline copy. Waiting on the schema being run in the Supabase SQL editor. PostGIS segment join still to do
+- [~] Shared backend: reports and votes sync through Supabase with Realtime (`supabase/schema.sql`, `src/lib/sharedReports.js`), localStorage kept as the offline copy. Tested live. PostGIS segment join still to do
 - [ ] Hosted TTS model for spoken alerts, keeping browser speech as the fallback, so the 4th model call counts as a speech-output modality
 - [ ] Optional on-device YAMNet pre-filter (TensorFlow.js) to skip model calls on obvious non-events
 - [ ] Offline queue: posts made while offline are marked pending until the server acknowledges them

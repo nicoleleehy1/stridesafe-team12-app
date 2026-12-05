@@ -77,8 +77,8 @@ Last updated: 2026-12-02 (destination search, compare routes, live DataSF)
 
 ## Verified
 - Transit and scooters (2026-12-04) at 375×812: the brief's "Rides near you" lists Civic Center BART and three Muni stops with live 511 departures, plus Lime scooters and Bay Wheels e-bikes nearby. Compare sheet to Alamo Square shows the walk, three Muni trips ($3 fare, leave times) and two scooter options, re-ranked by Safest / Fastest / Cheapest; picking a bus trip offers "Open in Google Maps"
-- Shared reports: code and `supabase/schema.sql` written and unit tested; live test pending until the schema is run in Supabase
-- `npm test` passes 43/43
+- Shared reports against the live Supabase project (2026-12-04): a report posted in the app reached the database; a vote from a second device showed up in the app live (confirmations 0 → 1); duplicate votes are refused; the server sets the 90 min expiry; edits through the API are blocked; undo works only for the posting device. Undone reports leave other devices on the next two-minute reload (Realtime does not deliver deletes under these security rules). Test rows were removed
+- `npm test` passes 44/44
 - Brief at 375×812: summary, lead story with a 311 photo, folder grid and folder view, Earlier this week; test reports were removed afterwards
 - Drawn route, groups, Nearby tabs and source links (2026-12-02) at 375×812: a "Go this way" line along Polk and a "Blocked" line on Van Ness produced a 23 min route via Polk; Nearby tabs and the DataSF link (data.sf.gov/d/8x25-yybr) work
 - Bottom sheets (2026-12-02): every sheet is full width and takes the nav bar's place; tapping the dimmed map closes it (the usual walk and a pre-walk detour offer tuck away instead, and the Map tab brings them back). A detour offer mid-walk still needs an answer. Checked at 375×812.

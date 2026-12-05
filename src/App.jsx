@@ -533,7 +533,7 @@ export default function App() {
     content = <ActivitySheet onClose={closeSheet} />;
   } else if (s?.type === 'settings') {
     screen = <SettingsSheet onClose={closeSheet} />; // a full screen, not a sheet
-  } else if (showingOffer && !tucked) {
+  } else if (showingOffer && !tucked && panel !== 'nearby') {
     // Before a walk, tapping the map tucks the offer away (the Map tab brings it
     // back). Mid-walk a detour needs an answer, so the map tap does nothing.
     dismiss = walk.active ? null : () => setTucked(true);
@@ -631,6 +631,7 @@ export default function App() {
           reports={markerReports}
           recentCalls={recentCalls}
           destination={commute.end.label}
+          here={currentCoord()}
           placeOf={placeOf}
           onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }}
           onClose={() => setPanel('main')}

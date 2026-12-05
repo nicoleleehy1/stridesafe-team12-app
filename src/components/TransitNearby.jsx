@@ -53,7 +53,7 @@ export function TransitNearby({ coord }) {
   if (status === 'idle') return null;
   return (
     <section aria-label="Rides near you">
-      <h2 className="brief-section">Rides near you <span>live from 511</span></h2>
+      <p className="section-label">Rides near you, live from 511</p>
       {status === 'loading' && <p className="brief-empty">Checking the next trains and buses…</p>}
       {status === 'error' && !stops.length && <p className="brief-empty">Live times aren’t available right now ({error}).</p>}
       {status !== 'loading' && !stops.length && status !== 'error' && <p className="brief-empty">No BART or Muni stops within a short walk.</p>}

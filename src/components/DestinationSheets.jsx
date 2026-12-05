@@ -1,41 +1,15 @@
 // Figma "Walking safety · Frame 3 style":
-//   11 · Find a destination  (DestinationQuery bar + FindDestinationSheet)
-//   12 · Compare routes      (CompareRoutesSheet)
+//   11 · Find a destination  (full-screen search, like Google Maps)
+//   12 · Compare routes      (CompareRoutesSheet, map stays live above it)
 import { useEffect, useRef, useState } from 'react';
-import iconBack from '../assets/figma/icon-back.svg';
-import iconX from '../assets/figma/icon-x.svg';
 import { fmtDistance, shortStreet } from '../lib/format.js';
 import { haversine } from '../lib/geo.js';
 import { recentPlaces, searchPlaces } from '../lib/geocode.js';
-import { Btn } from './Chrome.jsx';
-import { IconExternal, IconLocate, IconUndo } from './Icons.jsx';
+import { Btn, Row, Segmented, Sheet } from './Chrome.jsx';
+import { IconBack, IconBus, IconClock, IconClose, IconDraw, IconExternal, IconHome, IconLocate, IconPin, IconUndo, IconWalk } from './Icons.jsx';
 import { OtherWays } from './OtherWays.jsx';
 
 const detail = (p) => [p.where, p.distanceM != null ? fmtDistance(p.distanceM) : null].filter(Boolean).join(', ');
-
-/* 11 · Destination query (top bar) */
-export function DestinationQuery({ value, onChange, onBack }) {
-  const input = useRef(null);
-  useEffect(() => input.current?.focus(), []);
-  return (
-    <div className="dest-query" role="search">
-      <button className="dest-icon" onClick={onBack} aria-label="Back"><img src={iconBack} width={22} height={22} alt="" /></button>
-      <input
-        ref={input}
-        className="dest-input"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Where to?"
-        aria-label="Search for a destination"
-        enterKeyHint="search"
-        autoComplete="off"
-      />
-      <button className="dest-icon" onClick={() => onChange('')} aria-label="Clear search" style={{ visibility: value ? 'visible' : 'hidden' }}>
-        <img src={iconX} width={22} height={22} alt="" />
-      </button>
-    </div>
-  );
-}
 
 // Debounced Photon search. Returns { results, state }.
 export function usePlaceSearch(query, near) {
@@ -68,61 +42,77 @@ export function usePlaceSearch(query, near) {
   return { results, state };
 }
 
-function PlaceRow({ place, onPick }) {
-  return (
-    <button className="place-row" onClick={() => onPick(place)}>
-      <span className="place-name">{place.name}</span>
-      {detail(place) && <span className="place-detail">{detail(place)}</span>}
-    </button>
-  );
-}
-
-/* 11 · Find a destination */
-export function FindDestinationSheet({ query, near, usual, onPick, onChooseOnMap, onCancel }) {
+/* 11 · Find a destination: one full-screen page with the field on top. */
+export function FindDestinationSheet({ query, onQuery, near, from, usual, onPick, onChooseOnMap, onCancel }) {
+  const input = useRef(null);
+  useEffect(() => input.current?.focus(), []);
   const { results, state } = usePlaceSearch(query, near);
-  const recents = [...(usual ? [usual] : []), ...recentPlaces().filter((p) => !usual || haversine(p.coord, usual.coord) > 40)].slice(0, 5).map((p) => ({ ...p, distanceM: near ? Math.round(haversine(near, p.coord)) : null }));
+  const recents = [...(usual ? [usual] : []), ...recentPlaces().filter((p) => !usual || haversine(p.coord, usual.coord) > 40)]
+    .slice(0, 6).map((p) => ({ ...p, distanceM: near ? Math.round(haversine(near, p.coord)) : null }));
   const searching = query.trim().length >= 2;
   return (
-    <section className="dest-sheet" role="dialog" aria-label="Find a destination">
-      <div className="dest-list">
-        {searching && (
-          <>
-            <p className="cap">Places</p>
-            {state === 'loading' && !results.length && <p className="place-detail">Searching…</p>}
-            {state === 'error' && <p className="place-detail">Search isn’t reachable right now. Try “Choose on map”.</p>}
-            {state === 'ready' && !results.length && <p className="place-detail">No places in San Francisco match “{query.trim()}”.</p>}
-            {results.map((p) => <PlaceRow key={p.id} place={p} onPick={onPick} />)}
-          </>
-        )}
-        {recents.length > 0 && (
-          <>
-            <p className="cap">Recent</p>
-            {recents.map((p) => <PlaceRow key={p.id} place={p} onPick={onPick} />)}
-          </>
-        )}
-        {!searching && !recents.length && <p className="place-detail">Search for a place in San Francisco, or choose a spot on the map.</p>}
+    <section className="page over search-page" role="dialog" aria-label="Find a destination">
+      <div className="search-field" role="search">
+        <button className="icon-btn" onClick={onCancel} aria-label="Back"><IconBack width={24} height={24} /></button>
+        <input
+          ref={input}
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder="Search San Francisco"
+          aria-label="Search for a destination"
+          enterKeyHint="search"
+          autoComplete="off"
+        />
+        {query && <button className="close-btn" onClick={() => onQuery('')} aria-label="Clear search"><IconClose width={14} height={14} strokeWidth={2.4} /></button>}
       </div>
-      <div className="dest-actions">
-        <Btn kind="secondary" onClick={onChooseOnMap}>Choose on map</Btn>
-        <Btn kind="link" onClick={onCancel}>Cancel</Btn>
+      {from && <p className="from-line"><span className="dot-from" />From {from}</p>}
+
+      <div className="list">
+        <Row icon={<IconPin width={18} height={18} />} title="Choose on map" sub="Tap a spot to walk there" onClick={onChooseOnMap} />
       </div>
+
+      {searching && (
+        <>
+          <p className="section-label">Places</p>
+          {state === 'loading' && !results.length && <p className="sub" style={{ padding: '4px' }}><span className="spinner" />Searching…</p>}
+          {state === 'error' && <p className="sub" style={{ padding: '4px' }}>Search isn’t reachable right now. Try Choose on map.</p>}
+          {state === 'ready' && !results.length && <p className="sub" style={{ padding: '4px' }}>No places in San Francisco match “{query.trim()}”.</p>}
+          {results.length > 0 && (
+            <div className="list">
+              {results.map((p) => <Row key={p.id} icon={<IconPin width={18} height={18} />} title={p.name} sub={detail(p)} onClick={() => onPick(p)} />)}
+            </div>
+          )}
+        </>
+      )}
+      {recents.length > 0 && (
+        <>
+          <p className="section-label">Recent</p>
+          <div className="list">
+            {recents.map((p) => (
+              <Row key={p.id} icon={p.id === 'usual' ? <IconHome width={18} height={18} /> : <IconClock width={18} height={18} />} title={p.name} sub={detail(p)} onClick={() => onPick(p)} />
+            ))}
+          </div>
+        </>
+      )}
+      {!searching && !recents.length && <p className="page-foot">Search for a place in San Francisco, or choose a spot on the map.</p>}
     </section>
   );
 }
 
-/* Choosing on the map: a hint bar instead of the sheet. */
+/* Choosing on the map: a hint bar instead of the page. */
 export function PickOnMapBar({ onCancel }) {
   return (
-    <div className="dest-query pick-hint" role="status">
-      <span className="dest-input">Tap the map to set your destination</span>
-      <button className="dest-icon" onClick={onCancel} aria-label="Cancel"><img src={iconX} width={22} height={22} alt="" /></button>
+    <div className="float hint-bar" role="status">
+      <IconPin width={20} height={20} style={{ color: 'var(--accent-line)' }} />
+      <span>Tap the map to set your destination</span>
+      <button className="close-btn" onClick={onCancel} aria-label="Cancel"><IconClose width={14} height={14} strokeWidth={2.4} /></button>
     </div>
   );
 }
 
 // Plain-language reasons from the scoring plan; never a raw score.
 function safetyLine(o) {
-  return o.reasons?.length ? o.reasons.join(', ') : 'no reported issues';
+  return o.reasons?.length ? o.reasons.join(', ') : 'No reported issues';
 }
 
 /* 12 · Compare routes */
@@ -132,67 +122,75 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
   const [trip, setTrip] = useState(null);
   const walkBest = options.find((o) => o.id === selected) || options[0];
   const leaving = way === 'other' && trip && trip.kind !== 'walk';
+  const chosen = options.find((o) => o.id === selected);
   return (
     <>
-      <button className="round-btn compare-recenter" onClick={onRecenter} aria-label="Recenter map"><IconLocate /></button>
-      <section className="dest-sheet compare" role="dialog" aria-label="Compare routes">
-        <div className="compare-details">
-          <h2 className="compare-title">{place.name}</h2>
-          {from && (
-            <div className="seg ways" role="tablist" aria-label="How to get there">
-              <button role="tab" aria-selected={way === 'walk'} className={`chip ${way === 'walk' ? 'on' : ''}`} onClick={() => setWay('walk')}>Walk</button>
-              <button role="tab" aria-selected={way === 'other'} className={`chip ${way === 'other' ? 'on' : ''}`} onClick={() => setWay('other')}>Transit and scooters</button>
-            </div>
-          )}
-          {way === 'walk' ? (
-            <>
-              <p className="sub">{place.where ? `Walking to ${place.where}` : 'Walking'}</p>
-              {state === 'loading' && <p className="sub"><span className="spinner" />Finding walking routes…</p>}
-              {state === 'error' && <p className="warn">Walking directions aren’t reachable right now. You can still start with a straight-line route marked approximate.</p>}
-              <div className="compare-options" role="radiogroup" aria-label="Routes">
-                {options.map((o) => (
-                  <button
-                    key={o.id}
-                    role="radio"
-                    aria-checked={selected === o.id}
-                    className={`route-option ${selected === o.id ? 'on' : ''}`}
-                    onClick={() => onSelect(o.id)}
-                  >
-                    <span className="route-main">{o.route.durationMin} min, {fmtDistance(o.route.distanceM)}</span>
-                    <span className="route-sub">
-                      {o.via ? `Via ${shortStreet(o.via)}` : 'Walking route'}
-                      {o.tags.length ? `, ${o.tags.join(', ')}` : ''}
-                    </span>
-                    <span className="route-sub">{safetyLine(o)}</span>
-                  </button>
-                ))}
-              </div>
-              {compare.sourcesNote && <p className="cap compare-note">{compare.sourcesNote}</p>}
-            </>
-          ) : (
-            <OtherWays
-              from={from}
-              to={place.coord}
-              walk={walkBest ? { durationMin: walkBest.route.durationMin } : null}
-              selected={trip?.id}
-              onSelect={(t) => { setTrip(t); if (t.kind === 'walk') setWay('walk'); }}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 12px 12px' }}>
+        <button className="round-btn" onClick={onRecenter} aria-label="Recenter map"><IconLocate /></button>
+      </div>
+      <Sheet
+        variant="panel"
+        collapsible
+        label="Compare routes"
+        title={place.name}
+        subtitle={chosen && way === 'walk' ? `${chosen.route.durationMin} min walk, ${fmtDistance(chosen.route.distanceM)}${place.where ? `, ${place.where}` : ''}` : place.where || 'Walking'}
+        trail={<button className="close-btn" onClick={onChange} aria-label="Change destination"><IconClose width={16} height={16} strokeWidth={2.4} /></button>}
+        footer={(
+          <div className="actions row">
+            {way === 'walk' && onDraw && <Btn kind="secondary" onClick={onDraw} style={{ flex: '0 0 auto' }} aria-label="Draw your own route"><IconDraw width={20} height={20} /> Draw</Btn>}
+            {leaving ? (
+              <a className="btn primary" href={trip.link} target="_blank" rel="noreferrer">
+                {trip.kind === 'scooter' ? `Open ${trip.operator}` : 'Open in Google Maps'} <IconExternal width={16} height={16} />
+              </a>
+            ) : way === 'other' ? (
+              <Btn disabled>Pick a way to go</Btn>
+            ) : (
+              <Btn onClick={onStart} disabled={state === 'loading'}>Start walk</Btn>
+            )}
+          </div>
+        )}
+      >
+        {from && (
+          <div style={{ marginBottom: 12 }}>
+            <Segmented
+              label="How to get there"
+              value={way}
+              onChange={setWay}
+              options={[
+                { id: 'walk', label: 'Walk', icon: <IconWalk width={16} height={16} /> },
+                { id: 'other', label: 'Transit and scooters', icon: <IconBus width={16} height={16} /> },
+              ]}
             />
-          )}
-        </div>
-        <div className="dest-actions">
-          {leaving ? (
-            <a className="btn primary" href={trip.link} target="_blank" rel="noreferrer">
-              {trip.kind === 'scooter' ? `Open ${trip.operator}` : 'Open in Google Maps'} <IconExternal width={16} height={16} />
-            </a>
-          ) : way === 'other' ? (
-            <Btn disabled>Pick a way to go</Btn>
-          ) : (
-            <Btn onClick={onStart} disabled={state === 'loading'}>Start walk</Btn>
-          )}
-          {way === 'walk' && onDraw && <Btn kind="secondary" onClick={onDraw}>Draw your own route</Btn>}
-          <Btn kind="link" onClick={onChange}>Change destination</Btn>
-        </div>
-      </section>
+          </div>
+        )}
+        {way === 'walk' ? (
+          <>
+            {state === 'loading' && <p className="sub" style={{ marginBottom: 8 }}><span className="spinner" />Finding walking routes…</p>}
+            {state === 'error' && <p className="warn" style={{ marginBottom: 8 }}>Walking directions aren’t reachable right now. You can still start with a straight-line route marked approximate.</p>}
+            <div className="options" role="radiogroup" aria-label="Routes">
+              {options.map((o) => (
+                <button key={o.id} role="radio" aria-checked={selected === o.id} className={`option ${selected === o.id ? 'on' : ''}`} onClick={() => onSelect(o.id)}>
+                  <span className="option-main">
+                    <span className="option-time">{o.route.durationMin} min</span>
+                    <span className="option-dist">{fmtDistance(o.route.distanceM)}</span>
+                  </span>
+                  <span className="option-sub">{o.via ? `Via ${shortStreet(o.via)}` : 'Walking route'}{o.tags.length ? `, ${o.tags.join(', ')}` : ''}</span>
+                  <span className="option-why">{safetyLine(o)}</span>
+                </button>
+              ))}
+            </div>
+            {compare.sourcesNote && <p className="cap" style={{ margin: '10px 2px 4px' }}>{compare.sourcesNote}</p>}
+          </>
+        ) : (
+          <OtherWays
+            from={from}
+            to={place.coord}
+            walk={walkBest ? { durationMin: walkBest.route.durationMin } : null}
+            selected={trip?.id}
+            onSelect={(t) => { setTrip(t); if (t.kind === 'walk') setWay('walk'); }}
+          />
+        )}
+      </Sheet>
     </>
   );
 }
@@ -200,37 +198,37 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
 /* Draw your own route: trace streets to walk, or mark blocked ones. */
 export function DrawHintBar({ kind, onCancel }) {
   return (
-    <div className="dest-query pick-hint" role="status">
-      <span className="dest-input">
-        {kind === 'avoid' ? 'Trace a street that’s blocked or that you’d rather skip' : 'Trace along the streets you want to walk'}
-      </span>
-      <button className="dest-icon" onClick={onCancel} aria-label="Stop drawing"><img src={iconX} width={22} height={22} alt="" /></button>
+    <div className="float hint-bar" role="status">
+      <IconDraw width={20} height={20} />
+      <span>{kind === 'avoid' ? 'Trace a street that’s blocked or that you’d rather skip' : 'Trace along the streets you want to walk'}</span>
+      <button className="close-btn" onClick={onCancel} aria-label="Stop drawing"><IconClose width={14} height={14} strokeWidth={2.4} /></button>
     </div>
   );
 }
 
 export function DrawRouteSheet({ kind, onKind, count, snapping, onUndo, onClear, onMake, busy, error, onCancel }) {
   return (
-    <section className="sheet draw-sheet" role="dialog" aria-label="Draw your route">
-      <h2>Draw your route</h2>
-      <div className="seg draw-kinds" role="radiogroup" aria-label="What you’re drawing">
-        <button role="radio" aria-checked={kind === 'prefer'} className={`chip ${kind === 'prefer' ? 'on' : ''}`} onClick={() => onKind('prefer')}>
-          <span className="swatch prefer" /> Go this way
-        </button>
-        <button role="radio" aria-checked={kind === 'avoid'} className={`chip ${kind === 'avoid' ? 'on' : ''}`} onClick={() => onKind('avoid')}>
-          <span className="swatch avoid" /> Blocked
-        </button>
-      </div>
+    <Sheet
+      variant="panel"
+      title="Draw your route"
+      subtitle={snapping ? 'Matching to streets…' : count ? `${count} line${count === 1 ? '' : 's'} drawn` : 'Trace with one finger on the map'}
+      trail={<button className="close-btn" onClick={onCancel} aria-label="Cancel drawing"><IconClose width={16} height={16} strokeWidth={2.4} /></button>}
+      footer={<Btn onClick={onMake} disabled={!count || busy || snapping}>{busy ? 'Building your route…' : 'Make my route'}</Btn>}
+    >
+      <Segmented
+        label="What you’re drawing"
+        value={kind}
+        onChange={onKind}
+        options={[
+          { id: 'prefer', label: 'Go this way', icon: <span className="swatch prefer" /> },
+          { id: 'avoid', label: 'Blocked', icon: <span className="swatch avoid" /> },
+        ]}
+      />
       <div className="draw-tools">
-        <button className="btn link" onClick={onUndo} disabled={!count}><IconUndo width={18} height={18} /> Undo</button>
-        <button className="btn link" onClick={onClear} disabled={!count}>Clear all</button>
-        <span className="cap">{snapping ? 'Matching to streets…' : count ? `${count} line${count === 1 ? '' : 's'} drawn` : 'Nothing drawn yet'}</span>
+        <Btn kind="plain" className="small" onClick={onUndo} disabled={!count}><IconUndo width={18} height={18} /> Undo</Btn>
+        <Btn kind="plain" className="small" onClick={onClear} disabled={!count}>Clear all</Btn>
       </div>
-      {error && <p className="warn">{error}</p>}
-      <div className="actions">
-        <Btn onClick={onMake} disabled={!count || busy || snapping}>{busy ? 'Building your route…' : 'Make my route'}</Btn>
-        <Btn kind="link" onClick={onCancel}>Cancel</Btn>
-      </div>
-    </section>
+      {error && <p className="warn" style={{ marginTop: 8 }}>{error}</p>}
+    </Sheet>
   );
 }

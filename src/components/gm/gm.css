@@ -396,8 +396,8 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .gm-askcard-prompt { font-size: 15px; }
 
 /* ride cards: logos, more air, readable departures */
-.gm-logo { display: inline-flex; width: 64px; height: 28px; }
-.gm-logo svg { display: block; }
+.gm-logo { display: block; height: 40px; width: auto; object-fit: contain; align-self: flex-start; }
+.gm-logo.muni { height: 44px; margin: -6px 0 -4px -6px; }
 .gm-ride { gap: 0; }
 .gm-ride small { margin: 16px 0 0; font-size: 14px; }
 .gm-ride h3 { font-size: 20px; margin: 4px 0 0; line-height: 1.2; }

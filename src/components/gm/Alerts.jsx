@@ -7,26 +7,20 @@ import { BART_COLORS, minutesLabel } from '../../lib/useTransit.js';
 import { groupOf } from '../../data/categories.js';
 import { GroupIcon, IconBus, IconExternal, IconScooter, IconTrain } from '../Icons.jsx';
 import { GI } from './GmIcons.jsx';
+import bartLogo from '../../assets/transit/bart.png';
+import muniLogo from '../../assets/transit/muni.png';
 
 // Two card tones only: sodium yellow and the BART blue.
 const YELLOW = '#fff0c2';
 const BLUE = '#e0ecfb';
 const tone = (i) => (i % 2 ? BLUE : YELLOW);
 
-// BART and Muni wordmarks, drawn as badges.
+// Official BART and Muni logos.
 export function BartLogo() {
-  return (
-    <span className="gm-logo bart" role="img" aria-label="BART">
-      <svg viewBox="0 0 64 28" width="64" height="28" aria-hidden><rect width="64" height="28" rx="7" fill="#0099d8" /><text x="32" y="20" textAnchor="middle" fontFamily="Inter, Arial, sans-serif" fontWeight="800" fontSize="17" fill="#fff" letterSpacing=".5">BART</text></svg>
-    </span>
-  );
+  return <img className="gm-logo bart" src={bartLogo} alt="BART" />;
 }
 export function MuniLogo() {
-  return (
-    <span className="gm-logo muni" role="img" aria-label="Muni">
-      <svg viewBox="0 0 64 28" width="64" height="28" aria-hidden><rect width="64" height="28" rx="14" fill="#bf0d3e" /><text x="32" y="20" textAnchor="middle" fontFamily="Inter, Arial, sans-serif" fontWeight="800" fontStyle="italic" fontSize="17" fill="#fff">Muni</text></svg>
-    </span>
-  );
+  return <img className="gm-logo muni" src={muniLogo} alt="Muni" />;
 }
 
 export function AlertCard({ r, placeOf, onOpen, wide = false, i = 0 }) {
@@ -59,7 +53,7 @@ function Departures({ stop }) {
   if (!stop.lines.length) return <p className="gm-sub">{stop.error ? 'Live times unavailable' : 'No departures in the next 90 minutes'}</p>;
   return (
     <ul className="gm-deps">
-      {stop.lines.slice(0, 3).map((l) => (
+      {stop.lines.filter((l) => l.line && l.toward).slice(0, 3).map((l) => (
         <li key={`${l.line}-${l.toward}`}>
           {stop.agency === 'BA'
             ? <i className="gm-dot" style={{ background: BART_COLORS[l.line] || '#8a8a8a' }} aria-label={`${l.line} line`} />

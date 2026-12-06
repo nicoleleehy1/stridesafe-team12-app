@@ -29,6 +29,9 @@ import {
 import { useAdaptiveRoute } from './lib/useAdaptiveRoute.js';
 import { makeVoiceConfirm, useAudioReporting } from './lib/useAudioReporting.js';
 import { useWalk } from './lib/useWalk.js';
+import { RidesMapContext } from './lib/rides.js';
+import { useScooters } from './lib/useTransit.js';
+import { IconClose, IconScooter } from './components/Icons.jsx';
 import { pushReport, pushVote, startSharing, undoShared } from './lib/sharedReports.js';
 import { DeviceChrome } from './components/DeviceChrome.jsx';
 
@@ -105,6 +108,8 @@ export default function App() {
   // The docked card (usual walk, walking, detour offer) can be shrunk to its header by
   // dragging it down; the Map tab opens it again.
   const [tucked, setTucked] = useState(false);
+  // Scooter and e-bike pins on the map, opened from "Rides near you" in the brief.
+  const [showRides, setShowRides] = useState(false);
   useEffect(() => setTucked(false), [commute, walk.active]);
   // The San Francisco welcome screen opens each new session.
   const [welcome, setWelcome] = useState(() => {
@@ -389,6 +394,14 @@ export default function App() {
   const maneuver = walk.active ? nextManeuver(route.active, walk.alongM) : null;
   const selectedId = sheet?.type === 'confirm' ? sheet.id : null;
   const selectedReport = selectedId ? allReports.find((r) => r.id === selectedId) : null;
+  const rides = useScooters(currentCoord(), { enabled: showRides });
+  const showRidesOnMap = useCallback(() => {
+    setShowRides(true);
+    setPanel('main');
+    setTab('map');
+    setSheet(null);
+    setTucked(true);
+  }, []);
 
   function onRail(p) {
     setPanel(p);
@@ -561,6 +574,7 @@ export default function App() {
   // A modal sheet takes the tab bar's place; the bar comes back when it closes.
   const showNav = !screen && !finding && !modal;
   const onMapScreen = !finding && tab !== 'profile' && panel !== 'nearby';
+  const rideVehicles = showRides && onMapScreen ? rides.data?.vehicles || [] : null;
   const others = compare.options.filter((o) => o.id !== find?.selected);
   const mapStart = comparing ? find.start : commute.start;
   const mapEnd = comparing ? { label: find.place.name, coord: find.place.coord } : commute.end;
@@ -578,6 +592,7 @@ export default function App() {
   }, [official.signals, route.active, route.usual]);
 
   return (
+    <RidesMapContext.Provider value={showRidesOnMap}>
     <div className="device">
     <div className="app" data-theme={theme}>
       <MapView
@@ -604,6 +619,7 @@ export default function App() {
         follow={walk.active}
         mode={settings.mapMode || '3d'}
         theme={theme}
+        vehicles={rideVehicles}
       />
       {modal && (
         <div
@@ -625,6 +641,16 @@ export default function App() {
           onListen={openSound}
           onRecenter={() => setRecenterKey((k) => k + 1)}
         />
+      )}
+      {rideVehicles && (
+        <div className="float rides-chip" role="status">
+          <IconScooter width={18} height={18} />
+          <span>
+            {rides.status === 'loading' && !rides.data ? 'Finding scooters and e-bikes…'
+              : rideVehicles.length ? `${ridesCount(rideVehicles)} nearby, tap one to unlock` : 'No scooters or e-bikes parked close by'}
+          </span>
+          <button onClick={() => setShowRides(false)} aria-label="Hide scooters and e-bikes"><IconClose width={14} height={14} strokeWidth={2.4} /></button>
+        </div>
       )}
       {onMapScreen && !online && <div className="banner">You’re offline, so this is your saved route. New reports will wait until you reconnect.</div>}
       {onMapScreen && walk.gpsError && <div className="banner">Location: {walk.gpsError}</div>}
@@ -670,7 +696,16 @@ export default function App() {
       <DeviceChrome />
     </div>
     </div>
+    </RidesMapContext.Provider>
   );
+}
+
+// "3 scooters and 2 e-bikes" for the map chip.
+function ridesCount(vehicles) {
+  const s = vehicles.filter((v) => v.kind === 'scooter').length;
+  const b = vehicles.length - s;
+  const parts = [s && `${s} scooter${s === 1 ? '' : 's'}`, b && `${b} e-bike${b === 1 ? '' : 's'}`].filter(Boolean);
+  return parts.join(' and ');
 }
 
 function officialNote(official, dark) {

@@ -22,3 +22,18 @@ test('only usable electric vehicles nearby are counted, nearest first', () => {
   assert.deepEqual(r.nearest.map((v) => v.id), ['lime-a', 'lime-b']);
   assert.equal(r.nearest[0].kind, 'scooter');
 });
+
+test('every vehicle in range comes back for map pins, with only https unlock links', () => {
+  const types = typeMap({ data: { vehicle_types: [{ vehicle_type_id: '1', form_factor: 'bicycle', propulsion_type: 'electric_assist' }] } });
+  const at = [-122.42, 37.785];
+  const data = { data: { bikes: [
+    { bike_id: 'x', lon: -122.4201, lat: 37.785, vehicle_type_id: '1', rental_uris: { ios: 'https://sfo.lft.to/scan' } },
+    { bike_id: 'y', lon: -122.4202, lat: 37.785, vehicle_type_id: '1', rental_uris: { ios: 'javascript:alert(1)' } },
+  ] } };
+  const r = nearbyVehicles({ id: 'baywheels' }, data, types, at, { limit: 1 });
+  assert.equal(r.nearest.length, 1);
+  assert.equal(r.vehicles.length, 2);
+  assert.equal(r.vehicles[0].kind, 'ebike');
+  assert.equal(r.vehicles[0].unlock, 'https://sfo.lft.to/scan');
+  assert.equal(r.vehicles[1].unlock, null);
+});

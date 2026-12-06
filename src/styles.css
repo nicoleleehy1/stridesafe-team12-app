@@ -542,3 +542,41 @@ textarea.field { resize: vertical; }
 /* one quiet icon tone everywhere: no per-category colours */
 [class*='g-'].brief-media, .brief-thumb[class*='g-'], .brief-dot, .brief-folder-icon, .row-icon[class*='g-'], .tile { background: var(--fill, #efede8); color: var(--ink-2); }
 .app .brief [class*='g-'], .app .brief .transit-icon { background: none; color: var(--ink-2); }
+
+/* ---- Brief: painted hero, serif headings, stickers ---- */
+.brief { --serif: 'Newsreader', 'Iowan Old Style', 'Charter', Georgia, serif; --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace; --yellow: #f4df63; }
+.brief-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.brief-bar .brief-close { margin-bottom: 0; }
+.brief-stamp { font-family: var(--serif); font-style: italic; font-size: 17px; letter-spacing: .2px; white-space: pre; color: var(--ink); }
+.brief-hero { position: relative; border-radius: 6px; overflow: hidden; aspect-ratio: 1 / 1.02; background: #e9dfd0; }
+.brief-art-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.brief-title-art { position: absolute; left: 0; right: 0; top: 12%; text-align: center; color: var(--yellow); font-family: var(--serif); text-shadow: 0 2px 18px rgba(40, 30, 20, .28); margin: 0; font-weight: 700; }
+.brief-title-art em { display: block; font-size: 38px; line-height: .9; font-weight: 500; margin-bottom: -2px; }
+.brief-title-art span { display: block; font-size: 50px; line-height: 1; letter-spacing: -1.4px; }
+.brief-caption { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.brief-caption p { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.35; color: #5d584f; }
+.brief-caption small { font-family: var(--mono); font-size: 10.5px; line-height: 1.5; color: #8a857b; letter-spacing: .2px; }
+.sticker { position: relative; display: inline-grid; place-items: center; width: 104px; height: 104px; border: 0; padding: 0; background: none; color: #1a1814; transform: rotate(-9deg); filter: drop-shadow(0 3px 6px rgba(40, 30, 20, .22)); }
+.sticker svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sticker polygon { fill: var(--yellow); }
+.sticker-text { position: relative; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 19px; line-height: 1.05; text-align: center; padding: 0 12px; }
+.sticker-text i { font-style: normal; font-size: 15px; }
+button.sticker { cursor: pointer; }
+.brief-sticker { position: absolute; right: 10px; bottom: 10px; }
+.brief-sticker.small { width: 84px; height: 84px; right: 6px; bottom: 6px; transform: rotate(7deg); }
+.brief-sticker.small .sticker-text { font-size: 15px; }
+.brief-walkers { position: relative; height: 150px; margin: 26px -8px 0; }
+.brief-walkers .brief-art-svg { opacity: .95; }
+.brief-summary { background: #f2f0ec; backdrop-filter: none; -webkit-backdrop-filter: none; border: 0; box-shadow: none; border-radius: 18px; }
+.brief-section { font-family: var(--serif); font-style: italic; font-weight: 500; font-size: 24px; letter-spacing: -.3px; align-items: baseline; margin: 34px 2px 12px; }
+.brief-section span { font-family: var(--font); font-style: normal; font-size: 13px; }
+.brief .brief-title { font-family: var(--serif); font-weight: 500; letter-spacing: -.2px; }
+.brief .brief-title.sm { font-size: 17px; }
+.brief .brief-story.lead .brief-title { font-size: 30px; line-height: 1.08; }
+.brief .brief-kicker, .brief-label { font-family: var(--mono); font-weight: 400; letter-spacing: .6px; font-size: 10.5px; }
+.brief .brief-meta { font-family: var(--font); }
+
+.brief-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(40, 36, 70, .5), rgba(40, 36, 70, 0) 55%); }
+.brief-hero[data-part='evening']::after { background: linear-gradient(180deg, rgba(20, 18, 50, .25), transparent 45%); }
+.brief-title-art, .brief-sticker { z-index: 1; }
+.brief-title-art { text-shadow: 0 2px 16px rgba(30, 24, 60, .5); }

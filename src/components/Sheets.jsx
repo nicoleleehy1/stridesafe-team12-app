@@ -31,11 +31,8 @@ export function UsualWalkSheet({ commute, usual = true, route, status, onStart, 
     >
       <div className="route-line">
         <span className="route-stop"><i />{commute.start.label}</span>
-        <span className="route-stop end"><i />{commute.end.label}</span>
       </div>
-      <p className="cap" style={{ marginTop: 10 }}>
-        {status === 'evaluating' ? 'Checking reports along your route…' : usual ? 'Your usual walk (demo commute). No issues need a detour right now.' : 'No issues need a detour right now.'}
-      </p>
+      {status === 'evaluating' && <p className="cap" style={{ marginTop: 10 }}>Checking your route…</p>}
       <div className="actions row" style={{ marginTop: 12, marginBottom: 12 }}>
         {onDraw && <Btn kind="secondary" className="small" onClick={onDraw}><IconDraw width={18} height={18} /> Draw a route</Btn>}
         <Btn kind="secondary" className="small" onClick={onEdit}>Route settings</Btn>
@@ -49,13 +46,13 @@ export function ListenPermissionSheet({ onAllow, onNotNow }) {
   return (
     <Sheet
       title="Listen for loud sounds?"
-      subtitle="Optional. Photo and manual reports work without it."
+      subtitle="Optional"
       footer={<><Btn onClick={onAllow}>Allow while walking</Btn><Btn kind="plain" onClick={onNotNow}>Not now</Btn></>}
     >
       <div className="list plain-rows">
-        <Row icon={<IconMic width={18} height={18} />} title="Only loud sounds" sub="A loud sound triggers an 8-second AI check. No continuous recording." />
-        <Row icon={<IconList width={18} height={18} />} title="Events, not people" sub="No faces or voices are stored. Clips are deleted." />
-        <Row icon={<IconEdit width={18} height={18} />} title="You decide" sub="You review every report before it posts." />
+        <Row icon={<IconMic width={18} height={18} />} title="Only loud sounds" sub="No continuous recording" />
+        <Row icon={<IconList width={18} height={18} />} title="Events, not people" sub="Clips are deleted" />
+        <Row icon={<IconEdit width={18} height={18} />} title="You decide" sub="You review every report" />
       </div>
     </Sheet>
   );
@@ -66,10 +63,10 @@ export function MicOffSheet({ message, onRetry, onContinue }) {
   return (
     <Sheet
       title="Sound detection is off"
-      subtitle={message || 'Microphone access is disabled. Your walk and photo reports still work.'}
+      subtitle={message || 'Microphone access is blocked'}
       footer={<><Btn onClick={onRetry}>Try again</Btn><Btn kind="plain" onClick={onContinue}>Continue without sound</Btn></>}
     >
-      <p className="cap">No clips are being recorded. To turn it on, allow the microphone for this site in your browser settings.</p>
+      <p className="cap">Allow the microphone in your browser settings to turn it on.</p>
     </Sheet>
   );
 }
@@ -87,7 +84,7 @@ export function WalkingCard({ walk, route, commute, onReport, onEnd, collapsed, 
       onCollapsedChange={onCollapsedChange}
       label="Walk progress"
       title={`${mins} min`}
-      subtitle={rerouted && via ? `Safer route via ${via}` : `${fmtDistance(walk.remainingM)} to ${commute.end.label}`}
+      subtitle={rerouted && via ? `Safer route via ${via}` : `to ${commute.end.label}`}
       trail={<Btn kind="secondary" className="pill" onClick={onEnd} style={{ color: 'var(--danger)' }}>End</Btn>}
     >
       <div className="facts" style={{ marginBottom: 12 }}>
@@ -137,7 +134,7 @@ export function DetourSheet({ route, placeOf, onAccept, onDecline, collapsed, on
         </div>
       )}
       {decision.outcome === 'too_long' && <p className="body">The detour adds {extra} min, more than your limit.</p>}
-      {decision.outcome === 'warn' && <p className="body">No reasonable detour. Stay alert on this stretch.</p>}
+      {decision.outcome === 'warn' && <p className="body">No reasonable detour. Stay alert.</p>}
       <p className="sub" style={{ marginTop: 6 }}>{decision.explanation}</p>
       <div className="row-between" style={{ marginTop: 10 }}>
         <AiLabel source={decision.source} model={decision.meta?.model} />
@@ -150,11 +147,11 @@ export function DetourSheet({ route, placeOf, onAccept, onDecline, collapsed, on
 /* Report chooser (Report tab / walking "Report") */
 export function ReportChooser({ onPhoto, onManual, onListen, listening, onClose }) {
   return (
-    <Sheet title="Report a condition" subtitle="Reports describe conditions, never people. They expire on their own." onClose={onClose}>
+    <Sheet title="Report a condition" subtitle="Conditions only, never people" onClose={onClose}>
       <div className="list" style={{ marginBottom: 16 }}>
-        <Row icon={<IconCamera width={18} height={18} />} iconClass="accent" title="Take a photo" sub="AI drafts the report, you check it" chevron onClick={onPhoto} />
-        <Row icon={<IconList width={18} height={18} />} title="Choose what you noticed" sub="Pick a type and add details" chevron onClick={onManual} />
-        <Row icon={<IconMic width={18} height={18} />} title="Sound detection" sub="Flags loud sounds while you walk" trail={listening ? 'On' : 'Off'} chevron onClick={onListen} />
+        <Row icon={<IconCamera width={18} height={18} />} iconClass="accent" title="Take a photo" sub="AI drafts it, you check" chevron onClick={onPhoto} />
+        <Row icon={<IconList width={18} height={18} />} title="Choose what you noticed" chevron onClick={onManual} />
+        <Row icon={<IconMic width={18} height={18} />} title="Sound detection" trail={listening ? 'On' : 'Off'} chevron onClick={onListen} />
       </div>
     </Sheet>
   );
@@ -165,14 +162,13 @@ export function AnalyzingSheet({ photo, failed, message, onManual, onRetry, onCa
   return (
     <Sheet
       title={failed ? 'Couldn’t read the photo' : 'Reading your photo…'}
-      subtitle={failed ? `The AI didn’t answer (${message}). Your photo is kept.` : 'Drafting a report. This usually takes 3 to 8 seconds.'}
+      subtitle={failed ? `The AI didn’t answer (${message}). Your photo is kept.` : 'Drafting your report'}
       onClose={onCancel}
       footer={failed ? (
         <><Btn onClick={onManual}>Describe it myself</Btn><Btn kind="plain" onClick={onRetry}>Try again</Btn></>
       ) : <Btn kind="secondary" onClick={onManual}>Skip AI, describe it myself</Btn>}
     >
       {photo && <img className="photo" src={photo} alt="Your photo" />}
-      {!failed && <p className="sub" style={{ marginTop: 10 }}><span className="spinner" />Looking for lighting, sidewalk and street issues</p>}
     </Sheet>
   );
 }
@@ -201,10 +197,10 @@ export function SoundReportSheet({ draft, place, onPost, onNotNow, onEdit, voice
         </>
       )}
     >
-      <p className="body">{draft.description || `Possible ${short}.`} Confirm what you heard.</p>
+      <p className="body">{draft.description || `Possible ${short}.`}</p>
       <div style={{ marginTop: 10 }}><AiLabel confidence={draft.confidence} model={draft.model} /></div>
       <p className="cap" style={{ marginTop: 12 }}>
-        Visible for {timeUntil(Date.now() + info.expiresMin * 60000)}. The audio clip is deleted. Nothing posts unless you confirm{voiceConfirm ? '. You can also say “yes” or “no”' : ''}.
+        Nothing posts unless you confirm{voiceConfirm ? '. You can also say “yes” or “no”' : ''}.
       </p>
     </Sheet>
   );
@@ -216,7 +212,7 @@ export function NoticeSheet({ reason, photo, initial, onContinue, onCancel }) {
   return (
     <Sheet
       title="What did you notice?"
-      subtitle={reason || 'Choose a type. You can add details next.'}
+      subtitle={reason || undefined}
       onClose={onCancel}
       footer={<Btn onClick={() => onContinue(category)} disabled={!category}>Continue</Btn>}
     >
@@ -307,7 +303,7 @@ export function PostedSheet({ report, place, walking, onBack, onUndo }) {
   return (
     <Sheet
       title="Report posted"
-      subtitle={`${place}. Visible nearby for ${timeUntil(report.expiresAt)}.`}
+      subtitle={`${place}, visible for ${timeUntil(report.expiresAt)}`}
       lead={<Tile group={groupOf(report.category)} />}
       footer={<><Btn onClick={onBack}>{walking ? 'Back to walk' : 'Done'}</Btn><Btn kind="danger" onClick={onUndo}>Undo report</Btn></>}
     >
@@ -332,7 +328,7 @@ function ReportSource({ report }) {
     <div className="source-row">
       <span className="grow">
         Source: {report.seeded ? 'demo data' : 'walkers using Adaptive Map'}
-        <span className="muted">{report.mine ? 'You posted this. Your identity is never shown.' : 'Reported in the app, not by the city.'}</span>
+        <span className="muted">{report.mine ? 'You posted this' : 'Reported in the app'}</span>
       </span>
     </div>
   );
@@ -360,7 +356,7 @@ export function ConfirmSheet({ report, place, prompt, onStill, onFixed, onSkip }
       onClose={prompt ? undefined : onSkip}
       footer={!report.mine && (
         <>
-          <p className="cap" style={{ textAlign: 'center', marginBottom: 4 }}>{prompt ? 'Your answer keeps this report useful.' : question}</p>
+          {!prompt && <p className="cap" style={{ textAlign: 'center', marginBottom: 4 }}>{question}</p>}
           <div className="actions row">
             <Btn kind="secondary" onClick={onFixed} disabled={report.dismissedByMe}>It’s fixed</Btn>
             <Btn onClick={onStill} disabled={report.confirmedByMe}>{report.confirmedByMe ? 'Thanks' : 'Still there'}</Btn>
@@ -382,7 +378,7 @@ export function ConfirmSheet({ report, place, prompt, onStill, onFixed, onSkip }
 /* Alerts on the route (rail) */
 export function AlertsSheet({ items, placeOf, onSelect, onClose }) {
   return (
-    <Sheet title="On your route" subtitle={items.length ? `${items.length} alert${items.length === 1 ? '' : 's'} within a few steps of your walk` : 'Nothing reported on your route right now.'} onClose={onClose}>
+    <Sheet title="On your route" subtitle={items.length ? `${items.length} alert${items.length === 1 ? '' : 's'} near your walk` : 'Nothing reported'} onClose={onClose}>
       {items.length > 0 && (
         <div className="list" style={{ marginBottom: 16 }}>
           {items.map((r) => (
@@ -408,7 +404,7 @@ export function ArrivedSheet({ commute, onDone, onActivity }) {
     <Sheet
       variant="card"
       title="You’ve arrived"
-      subtitle={`${commute.end.label}. Listening and live tracking have stopped.`}
+      subtitle={commute.end.label}
       footer={<div className="actions row"><Btn kind="secondary" onClick={onActivity}>Walk activity</Btn><Btn onClick={onDone}>Done</Btn></div>}
     />
   );
@@ -444,14 +440,14 @@ export function ListeningSheet({ audio, onClose, onUploadClip }) {
           <div className="meter-threshold" style={{ left: `${thr}%` }} />
         </div>
       )}
-      <p className="cap">Only sounds past the amber line trigger an AI check. Clips are deleted right after.</p>
+      <p className="cap">Only sounds past the amber line are checked.</p>
       <div className="list plain-rows" style={{ marginTop: 14 }}>
         <div className="list-row" style={{ display: 'block' }}>
           <div className="row-between"><span className="row-title">Sensitivity</span><span className="row-sub">{sensitivity < 0.35 ? 'Very loud only' : sensitivity > 0.7 ? 'Sensitive' : 'Balanced'}</span></div>
           <input className="range" type="range" min="0" max="1" step="0.05" style={{ '--fill-pct': `${sensitivity * 100}%` }} value={sensitivity} onChange={(e) => setSensitivity(Number(e.target.value))} aria-label="Sensitivity" />
         </div>
         <label className="list-row" style={{ cursor: 'pointer' }}>
-          <span className="row-text"><span className="row-title">Demo: analyze an audio file</span><span className="row-sub">Runs the same AI check on a clip</span></span>
+          <span className="row-text"><span className="row-title">Demo: analyze an audio file</span></span>
           <IconChevron width={16} height={16} style={{ color: 'var(--ink-3)' }} />
           <input type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && onUploadClip(e.target.files[0])} />
         </label>

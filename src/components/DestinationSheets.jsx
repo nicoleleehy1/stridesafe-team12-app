@@ -68,7 +68,7 @@ export function FindDestinationSheet({ query, onQuery, near, from, usual, onPick
       {from && <p className="from-line"><span className="dot-from" />From {from}</p>}
 
       <div className="list">
-        <Row icon={<IconPin width={18} height={18} />} title="Choose on map" sub="Tap a spot to walk there" onClick={onChooseOnMap} />
+        <Row icon={<IconPin width={18} height={18} />} title="Choose on map" onClick={onChooseOnMap} />
       </div>
 
       {searching && (
@@ -94,7 +94,6 @@ export function FindDestinationSheet({ query, onQuery, near, from, usual, onPick
           </div>
         </>
       )}
-      {!searching && !recents.length && <p className="page-foot">Search for a place in San Francisco, or choose a spot on the map.</p>}
     </section>
   );
 }
@@ -133,7 +132,7 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
         collapsible
         label="Compare routes"
         title={place.name}
-        subtitle={chosen && way === 'walk' ? `${chosen.route.durationMin} min walk, ${fmtDistance(chosen.route.distanceM)}${place.where ? `, ${place.where}` : ''}` : place.where || 'Walking'}
+        subtitle={place.where || undefined}
         trail={<button className="close-btn" onClick={onChange} aria-label="Change destination"><IconClose width={16} height={16} strokeWidth={2.4} /></button>}
         footer={(
           <div className="actions row">
@@ -166,7 +165,7 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
         {way === 'walk' ? (
           <>
             {state === 'loading' && <p className="sub" style={{ marginBottom: 8 }}><span className="spinner" />Finding walking routes…</p>}
-            {state === 'error' && <p className="warn" style={{ marginBottom: 8 }}>Walking directions aren’t reachable right now. You can still start with a straight-line route marked approximate.</p>}
+            {state === 'error' && <p className="warn" style={{ marginBottom: 8 }}>Walking directions aren’t available. You can still start a straight-line route.</p>}
             <div className="options" role="radiogroup" aria-label="Routes">
               {options.map((o) => (
                 <button key={o.id} role="radio" aria-checked={selected === o.id} className={`option ${selected === o.id ? 'on' : ''}`} onClick={() => onSelect(o.id)}>
@@ -174,12 +173,12 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
                     <span className="option-time">{o.route.durationMin} min</span>
                     <span className="option-dist">{fmtDistance(o.route.distanceM)}</span>
                   </span>
-                  <span className="option-sub">{o.via ? `Via ${shortStreet(o.via)}` : 'Walking route'}{o.tags.length ? `, ${o.tags.join(', ')}` : ''}</span>
-                  <span className="option-why">{safetyLine(o)}</span>
+                  <span className="option-sub">{o.via ? `Via ${shortStreet(o.via)}` : 'Walking route'}</span>
+                  {o.reasons?.length > 0 && <span className="option-why">{safetyLine(o)}</span>}
                 </button>
               ))}
             </div>
-            {compare.sourcesNote && <p className="cap" style={{ margin: '10px 2px 4px' }}>{compare.sourcesNote}</p>}
+            
           </>
         ) : (
           <OtherWays
@@ -211,7 +210,7 @@ export function DrawRouteSheet({ kind, onKind, count, snapping, onUndo, onClear,
     <Sheet
       variant="panel"
       title="Draw your route"
-      subtitle={snapping ? 'Matching to streets…' : count ? `${count} line${count === 1 ? '' : 's'} drawn` : 'Trace with one finger on the map'}
+      subtitle={snapping ? 'Matching to streets…' : count ? `${count} line${count === 1 ? '' : 's'} drawn` : 'Trace on the map'}
       trail={<button className="close-btn" onClick={onCancel} aria-label="Cancel drawing"><IconClose width={16} height={16} strokeWidth={2.4} /></button>}
       footer={<Btn onClick={onMake} disabled={!count || busy || snapping}>{busy ? 'Building your route…' : 'Make my route'}</Btn>}
     >

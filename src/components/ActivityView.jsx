@@ -26,7 +26,6 @@ export function ProfilePage({ onSettings, onSound, listening }) {
         <button className="back-btn" onClick={onSettings} aria-label="Settings"><IconGear width={24} height={24} /></button>
       </div>
       <h1 className="large-title">Tonight</h1>
-      <p className="page-sub">Your walks, reports and the AI behind them</p>
 
       <div className="stats">
         <div className="stat"><b>{posted}</b><span>Reports posted</span></div>
@@ -44,7 +43,7 @@ export function ProfilePage({ onSettings, onSound, listening }) {
       </div>
 
       {view === 'walk' && (
-        tonight.length === 0 ? <p className="page-foot" style={{ marginTop: 12 }}>Nothing yet tonight. Start a walk or post a report and it shows up here.</p> : (
+        tonight.length === 0 ? <p className="page-foot" style={{ marginTop: 12 }}>Nothing yet tonight.</p> : (
           <div className="list plain-rows">
             {tonight.slice(0, 20).map((e) => (
               <Row key={e.id} title={e.title} sub={[e.detail, timeAgo(e.at)].filter(Boolean).join(', ')} />
@@ -75,7 +74,7 @@ export function ProfilePage({ onSettings, onSound, listening }) {
         </>
       )}
       {view === 'failures' && (
-        failures.length === 0 ? <p className="page-foot" style={{ marginTop: 12 }}>No failures yet. Timeouts, bad output and rejected text appear here.</p> : (
+        failures.length === 0 ? <p className="page-foot" style={{ marginTop: 12 }}>No failures yet.</p> : (
           <div className="list">
             {failures.slice(0, 40).map((f) => (
               <div className="failure" key={f.id}>
@@ -108,8 +107,8 @@ export function SettingsSheet({ onClose, onSound, listening }) {
 
       <p className="section-label">Walking</p>
       <div className="list">
-        <Row title="Spoken alerts" sub="Heads-ups are read aloud so your eyes stay on the street" trail={toggle('voice', s.voice, 'Spoken alerts')} />
-        <Row title="Sound detection" sub="Flags loud sounds while you walk" trail={listening ? 'On' : 'Off'} chevron onClick={onSound} />
+        <Row title="Spoken alerts" trail={toggle('voice', s.voice, 'Spoken alerts')} />
+        <Row title="Sound detection" trail={listening ? 'On' : 'Off'} chevron onClick={onSound} />
         <div className="list-row" style={{ display: 'block' }}>
           <div className="row-between"><span className="row-title">Longest detour</span><span className="row-sub">+{s.maxDetourPct}%</span></div>
           <input className="range" type="range" min="10" max="100" step="5" style={{ '--fill-pct': `${((s.maxDetourPct - 10) / 90) * 100}%` }} value={s.maxDetourPct} onChange={(e) => set('maxDetourPct', Number(e.target.value))} aria-label="Longest detour" />
@@ -120,8 +119,7 @@ export function SettingsSheet({ onClose, onSound, listening }) {
       <div className="list">
         <Row
           title="Appearance"
-          sub={(s.theme || 'auto') === 'auto' ? 'Dark after sunset, light by day' : null}
-          trail={(
+                    trail={(
             <span className="segmented" style={{ width: 150 }}>
               {['auto', 'light', 'dark'].map((m) => (
                 <button key={m} className={(s.theme || 'auto') === m ? 'on' : ''} onClick={() => set('theme', m)} aria-pressed={(s.theme || 'auto') === m}>{m[0].toUpperCase() + m.slice(1)}</button>
@@ -139,17 +137,15 @@ export function SettingsSheet({ onClose, onSound, listening }) {
             </span>
           )}
         />
-        <Row title="Live city data" sub="SFPD dispatched calls and open 311 street cases from DataSF" trail={toggle('cityData', s.cityData !== false, 'Live city data')} />
+        <Row title="Live city data" trail={toggle('cityData', s.cityData !== false, 'Live city data')} />
       </div>
 
       <p className="section-label">Demo</p>
       <div className="list">
-        <Row title="Demo walk" sub="Move along the route at 10x instead of using GPS" trail={toggle('demoWalk', s.demoWalk, 'Demo walk')} />
-        <Row title="Usual commute" sub="Office near Van Ness to Powell St BART. Search on the map to walk somewhere else." />
+        <Row title="Demo walk" trail={toggle('demoWalk', s.demoWalk, 'Demo walk')} />
         <Row
           title={<span style={{ color: 'var(--danger)' }}>Reset demo data</span>}
-          sub="Reports, activity, AI cost ledger and failure log on this device"
-          onClick={() => { if (window.confirm('Reset demo reports, activity, AI cost ledger and failure log on this device?')) resetAll(); }}
+                    onClick={() => { if (window.confirm('Reset demo reports, activity, AI cost ledger and failure log on this device?')) resetAll(); }}
         />
       </div>
       <div style={{ height: 24 }} />

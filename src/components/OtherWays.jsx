@@ -60,9 +60,8 @@ export function OtherWays({ from, to, walk, selected, onSelect }) {
   return (
     <div className="other-ways">
       <Segmented label="What matters most" value={priority} onChange={setPriority} options={PRIORITIES} />
-      <p className="cap" style={{ margin: '8px 2px 10px' }}>{current.hint}</p>
-      {status === 'loading' && <p className="sub" style={{ marginBottom: 8 }}><span className="spinner" />Checking buses, trains and scooters…</p>}
-      {status === 'error' && <p className="warn" style={{ marginBottom: 8 }}>Transit and scooter options aren’t reachable right now ({error}).</p>}
+      {status === 'loading' && <p className="sub" style={{ marginBottom: 8 }}><span className="spinner" />Checking transit…</p>}
+      {status === 'error' && <p className="warn" style={{ marginBottom: 8 }}>Transit options aren’t available ({error}).</p>}
       <div className="options" role="radiogroup" aria-label="Ways to go">
         {ranked.map((t, i) => (
           <button key={t.id} role="radio" aria-checked={selected === t.id} className={`option ${selected === t.id ? 'on' : ''}`} onClick={() => onSelect(t)}>

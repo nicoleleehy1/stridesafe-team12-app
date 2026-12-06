@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 // MapLibre 6 finds its worker relative to its own file, which breaks once
 // Vite bundles it, so point it at the emitted worker asset explicitly.
@@ -9,46 +9,39 @@ import { bboxOf, circlePolygon, pointAlong, lineLength } from '../lib/geo.js';
 import { fmtDistance } from '../lib/format.js';
 
 maplibregl.setWorkerUrl(workerUrl);
+const SF_CENTER = [-122.4394, 37.7649];
 
-// OpenFreeMap: free OSM vector tiles, no API key. Restyled after load to the
-// Figma "Frame 3" map: grey ground, light streets, pale extruded blocks,
-// amber safer route, grey usual route.
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
+// Base maps. Standard uses OpenFreeMap (free OSM vector tiles, no key) in its
+// "liberty" style, which is close to Google Maps; night uses its "dark" style.
+// If VITE_MAPTILER_KEY is set, MapTiler's Streets / Hybrid styles are used
+// instead (nicer labels and real satellite imagery with place names).
+// Satellite without a key falls back to Esri World Imagery tiles.
+const MT_KEY = import.meta.env.VITE_MAPTILER_KEY;
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+const SATELLITE_FALLBACK = {
+  version: 8,
+  sources: {
+    imagery: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`], attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+    roads: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [`${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`] },
+    labels: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`] },
+  },
+  layers: [
+    { id: 'imagery', type: 'raster', source: 'imagery' },
+    { id: 'roads', type: 'raster', source: 'roads', paint: { 'raster-opacity': 0.8 } },
+    { id: 'labels', type: 'raster', source: 'labels' },
+  ],
+};
+export function styleFor(basemap, theme) {
+  if (basemap === 'satellite') return MT_KEY ? `https://api.maptiler.com/maps/hybrid/style.json?key=${MT_KEY}` : SATELLITE_FALLBACK;
+  if (MT_KEY) return `https://api.maptiler.com/maps/${theme === 'dark' ? 'streets-v2-dark' : 'streets-v2'}/style.json?key=${MT_KEY}`;
+  return `https://tiles.openfreemap.org/styles/${theme === 'dark' ? 'dark' : 'liberty'}`;
+}
 
-const LIGHT = {
-  ground: '#d4d4d4', // between merged/map #cecece and raised
-  park: '#c9c9c9',
-  water: '#bdbdbd',
-  road: '#f0f0f0', // road
-  roadCasing: '#c4c4c4',
-  building: '#e9e9e9', // raised / white blocks
-  flat: '#e6e6e6',
-  flatEdge: '#bdbdbd',
-  label: '#5b5b5b',
-  halo: '#e9e9e9',
-  zone: '#3d3a35',
-  usual: '#9b9b9b',
-};
-// Night map from the Frame 3 dark screen: navy ground, slate blocks.
-const DARK = {
-  ground: '#0a0e13',
-  park: '#0e141b',
-  water: '#06090d',
-  road: '#1a2230',
-  roadCasing: '#0a0e13',
-  building: '#263040',
-  flat: '#161d28',
-  flatEdge: '#263040',
-  label: '#6b7686',
-  halo: '#0a0e13',
-  zone: '#ffb21a',
-  usual: '#4a5566',
-};
 const ROUTE = {
-  route: '#ffb21a', // merged/accent: a detour (safer route)
-  routeEdge: '#b97c06',
-  routeNormal: '#ffedc2', // accent-soft: the normal route, no detour
-  routeNormalEdge: '#d9a43a',
+  route: '#1e8e5a', // a detour (safer route): green
+  routeEdge: '#ffffff',
+  routeNormal: '#1a73e8', // the normal route: Google blue
+  routeNormalEdge: '#ffffff',
   drawPrefer: '#1a1814',
   drawPreferDark: '#f3eee4',
   drawAvoid: '#d9473b',
@@ -57,109 +50,43 @@ const ROUTE = {
 const empty = { type: 'FeatureCollection', features: [] };
 const line = (coords) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} });
 
-// One-time changes to the base style: hide POIs and flat buildings, add our
-// own 3D and 2D building layers.
-function prepare(map) {
-  for (const layer of map.getStyle().layers) {
-    const sl = layer['source-layer'];
-    try {
-      if (sl === 'building') map.setLayoutProperty(layer.id, 'visibility', 'none');
-      else if (layer.type === 'symbol' && (sl === 'poi' || sl === 'aerodrome_label' || /shield/.test(layer.id))) map.setLayoutProperty(layer.id, 'visibility', 'none');
-    } catch {
-      /* skip */
-    }
-  }
-  const firstSymbol = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
-  map.addLayer(
-    {
-      id: 'am-buildings-3d',
-      type: 'fill-extrusion',
-      source: 'openmaptiles',
-      'source-layer': 'building',
-      minzoom: 14,
-      paint: {
-        'fill-extrusion-color': LIGHT.building,
-        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 10],
-        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.92,
-        'fill-extrusion-vertical-gradient': true,
-      },
-    },
-    firstSymbol,
-  );
-  // 2D mode: flat building footprints instead of extrusions.
-  map.addLayer(
-    {
-      id: 'am-buildings-flat',
-      type: 'fill',
-      source: 'openmaptiles',
-      'source-layer': 'building',
-      minzoom: 14,
-      layout: { visibility: 'none' },
-      paint: { 'fill-color': LIGHT.flat, 'fill-outline-color': LIGHT.flatEdge },
-    },
-    firstSymbol,
-  );
-}
-
-// Colours for light or dark; safe to call again when the theme changes.
+// The base style is used as it comes (it already has places, transit and 3D
+// buildings). Only our own route layers are coloured here.
 function paint(map, theme) {
-  const P = theme === 'dark' ? DARK : LIGHT;
-  for (const layer of map.getStyle().layers) {
-    const sl = layer['source-layer'];
-    try {
-      if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', P.ground);
-      else if (sl === 'water' && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', P.water);
-      else if (['park', 'landcover', 'landuse'].includes(sl) && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', P.park);
-      else if ((sl === 'transportation' || sl === 'aeroway') && layer.type === 'line') {
-        map.setPaintProperty(layer.id, 'line-color', /casing/.test(layer.id) ? P.roadCasing : P.road);
-      } else if ((sl === 'transportation' || sl === 'aeroway') && layer.type === 'fill') {
-        map.setPaintProperty(layer.id, 'fill-color', P.road); // piers and airport aprons
-      } else if (sl === 'waterway' && layer.type === 'line') {
-        map.setPaintProperty(layer.id, 'line-color', P.water);
-      } else if (layer.type === 'symbol' && !layer.id.startsWith('am-')) {
-        map.setPaintProperty(layer.id, 'text-color', P.label);
-        map.setPaintProperty(layer.id, 'text-halo-color', P.halo);
-      }
-    } catch {
-      /* some layers use expressions we don't override */
-    }
-  }
-  map.setPaintProperty('am-buildings-3d', 'fill-extrusion-color', P.building);
-  map.setPaintProperty('am-buildings-flat', 'fill-color', P.flat);
-  map.setPaintProperty('am-buildings-flat', 'fill-outline-color', P.flatEdge);
-  if (map.getLayer('usual-line')) {
-    map.setPaintProperty('usual-line', 'line-color', P.usual);
-    map.setPaintProperty('zones-fill', 'fill-color', P.zone);
-    map.setPaintProperty('drawn-line', 'line-color', ['match', ['get', 'kind'], 'avoid', ROUTE.drawAvoid, theme === 'dark' ? ROUTE.drawPreferDark : ROUTE.drawPrefer]);
-  }
+  const dark = theme === 'dark';
+  if (!map.getLayer('usual-line')) return;
+  map.setPaintProperty('usual-line', 'line-color', dark ? '#8a94a3' : '#8e9aa6');
+  map.setPaintProperty('zones-fill', 'fill-color', dark ? '#ffb21a' : '#3d3a35');
+  map.setPaintProperty('drawn-line', 'line-color', ['match', ['get', 'kind'], 'avoid', ROUTE.drawAvoid, dark ? ROUTE.drawPreferDark : ROUTE.drawPrefer]);
 }
 
+// 2D flattens the base map's 3D buildings.
 function applyMode(map, mode) {
   const flat = mode === '2d';
-  map.setLayoutProperty('am-buildings-3d', 'visibility', flat ? 'none' : 'visible');
-  map.setLayoutProperty('am-buildings-flat', 'visibility', flat ? 'visible' : 'none');
+  for (const l of map.getStyle().layers || []) {
+    if (l.type === 'fill-extrusion') map.setLayoutProperty(l.id, 'visibility', flat ? 'none' : 'visible');
+  }
 }
 
 function addRouteLayers(map) {
   map.addSource('zones', { type: 'geojson', data: empty });
   map.addSource('usual', { type: 'geojson', data: empty });
   map.addSource('active', { type: 'geojson', data: empty });
-  map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': LIGHT.zone, 'fill-opacity': 0.1 } });
+  map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': '#3d3a35', 'fill-opacity': 0.1 } });
   map.addLayer({
     id: 'usual-line', type: 'line', source: 'usual',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': LIGHT.usual, 'line-width': 5 },
+    paint: { 'line-color': '#8e9aa6', 'line-width': 6 },
   });
   map.addLayer({
     id: 'active-edge', type: 'line', source: 'active',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ROUTE.routeEdge, 'line-width': 8 },
+    paint: { 'line-color': ROUTE.routeEdge, 'line-width': 10 },
   });
   map.addLayer({
     id: 'active-line', type: 'line', source: 'active',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ROUTE.route, 'line-width': 6 },
+    paint: { 'line-color': ROUTE.route, 'line-width': 7 },
   });
   // Lines the walker traces in draw mode: dark for "go this way", red for "blocked".
   map.addSource('drawn', { type: 'geojson', data: empty });
@@ -221,7 +148,17 @@ function travelBearing(a, b) {
 export default function MapView({
   start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, onMapPick, padBottom = 430, mode = '3d',
   routeTone = 'detour', drawing = null, theme = 'light', vehicles = null,
+  basemap = 'standard', explore = false, view = null, onView = null, pois = null, onPoi = null, pin = null,
 }) {
+  const [styleKey, setStyleKey] = useState(0);
+  const onViewRef = useRef(onView);
+  onViewRef.current = onView;
+  const onPoiRef = useRef(onPoi);
+  onPoiRef.current = onPoi;
+  const styleId = `${basemap}|${theme}`;
+  const styleIdRef = useRef(styleId);
+  const exploreRef = useRef(explore);
+  exploreRef.current = explore;
   const pitch = mode === '2d' ? 0 : 55;
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -230,7 +167,7 @@ export default function MapView({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const readyRef = useRef(false);
-  const markersRef = useRef({ reports: new Map(), rides: new Map(), fixed: [], user: null, routeLabel: null });
+  const markersRef = useRef({ reports: new Map(), rides: new Map(), pois: new Map(), pin: null, fixed: [], user: null, routeLabel: null });
   const rideOpenRef = useRef(null);
   const onSelectRef = useRef(onSelectReport);
   onSelectRef.current = onSelectReport;
@@ -243,22 +180,29 @@ export default function MapView({
   useEffect(() => {
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: STYLE_URL,
-      center: [(start.coord[0] + end.coord[0]) / 2, (start.coord[1] + end.coord[1]) / 2],
-      zoom: 15.4,
-      pitch: modeRef.current === '2d' ? 0 : 55,
-      bearing: travelBearing(start.coord, end.coord),
+      style: styleFor(basemap, themeRef.current),
+      center: exploreRef.current ? (view?.center || SF_CENTER) : [(start.coord[0] + end.coord[0]) / 2, (start.coord[1] + end.coord[1]) / 2],
+      zoom: exploreRef.current ? (view?.zoom || 11.6) : 15.4,
+      pitch: exploreRef.current || modeRef.current === '2d' ? 0 : 55,
+      bearing: exploreRef.current ? 0 : travelBearing(start.coord, end.coord),
       attributionControl: { compact: true },
+      canvasContextAttributes: { antialias: true },
     });
     mapRef.current = map;
     map.on('click', (e) => onPickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
-    map.on('load', () => {
-      prepare(map);
+    // Fires for the first style and again whenever the base map is swapped.
+    map.on('style.load', () => {
       applyMode(map, modeRef.current);
       addRouteLayers(map);
       paint(map, themeRef.current);
       readyRef.current = true;
       map.fire('am-ready');
+      setStyleKey((k) => k + 1);
+    });
+    map.on('moveend', () => {
+      if (!exploreRef.current) return; // only the explore map reports its view (walk framing re-renders would loop)
+      const c = map.getCenter();
+      onViewRef.current?.({ center: [c.lng, c.lat], zoom: map.getZoom(), bounds: map.getBounds().toArray() });
     });
 
     markersRef.current.fixed = [
@@ -283,6 +227,7 @@ export default function MapView({
   useEffect(() => {
     const [startPin, endPin] = markersRef.current.fixed;
     startPin?.setLngLat(start.coord);
+    if (startPin) startPin.getElement().style.visibility = start.hidden ? 'hidden' : 'visible';
     if (endPin) {
       endPin.setLngLat(end.coord);
       endPin.getElement().style.visibility = end.hidden ? 'hidden' : 'visible';
@@ -363,7 +308,7 @@ export default function MapView({
     const go = () => map.getSource('drawn')?.setData(strokesData(drawing.strokes));
     if (readyRef.current) go();
     else map.once('am-ready', go);
-  }, [drawing]);
+  }, [drawing, styleKey]);
 
   // Crosshair while choosing a destination on the map.
   useEffect(() => {
@@ -395,7 +340,7 @@ export default function MapView({
     };
     if (readyRef.current) apply();
     else map.once('am-ready', apply);
-  }, [activeCoords, usualCoords, zones, routeLabel]);
+  }, [activeCoords, usualCoords, zones, routeLabel, styleKey]);
 
   // Report markers ("Reported danger" style).
   useEffect(() => {
@@ -517,6 +462,11 @@ export default function MapView({
     const map = mapRef.current;
     if (!map) return;
     const fit = () => {
+      if (exploreRef.current) {
+        // Explore is free-roaming: the camera only moves when asked (locate, or `view` below).
+        if (user && recenterKey > 0) map.easeTo({ center: user, zoom: 15.6, pitch: 0, bearing: 0, duration: 700 });
+        return;
+      }
       if (user && (recenterKey > 0 || follow)) {
         map.easeTo({ center: user, zoom: 17, pitch, bearing: travelBearing(start.coord, end.coord), duration: 700, padding: { top: 120, bottom: 260, left: 0, right: 0 } });
         return;
@@ -531,14 +481,66 @@ export default function MapView({
     if (readyRef.current) fit();
     else map.once('am-ready', fit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recenterKey, follow, mode, activeCoords && activeCoords.length, usualCoords && usualCoords.length, start, end, padBottom]);
+  }, [recenterKey, follow, mode, explore, activeCoords && activeCoords.length, usualCoords && usualCoords.length, start, end, padBottom]);
 
-  // Light or dark map.
+  // Swap the base map (standard / satellite / night). Our layers are re-added on style.load.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleIdRef.current === styleId) return;
+    styleIdRef.current = styleId;
+    readyRef.current = false;
+    map.setStyle(styleFor(basemap, theme));
+  }, [styleId]);
+
+  // Imperative moves: fly to a place or a box (search result, "See all trending", Ask Maps).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !view?.key) return;
+    const go = () => {
+      const pad = { top: 150, bottom: view.padBottom ?? 300, left: 40, right: 40 };
+      if (view.bounds) map.fitBounds(view.bounds, { padding: pad, duration: 800, maxZoom: view.zoom || 16, pitch: 0, bearing: 0 });
+      else map.flyTo({ center: view.center, zoom: view.zoom || 15, pitch: 0, bearing: 0, duration: 900, padding: { ...pad, top: 0, bottom: view.padBottom ?? 0 } });
+    };
+    if (readyRef.current) go();
+    else map.once('am-ready', go);
+  }, [view?.key]);
+
+  // Place pins: transit stops, trending places with their rating, a chosen search result.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (readyRef.current) paint(map, theme);
-  }, [theme]);
+    const existing = markersRef.current.pois;
+    const list = pois || [];
+    const ids = new Set(list.map((p) => p.id));
+    for (const [id, m] of existing) if (!ids.has(id)) { m.remove(); existing.delete(id); }
+    for (const p of list) {
+      let m = existing.get(p.id);
+      if (!m) {
+        const node = el('poi-pin');
+        node.setAttribute('role', 'button');
+        node.addEventListener('click', (e) => { e.stopPropagation(); onPoiRef.current?.(p.id); });
+        m = new maplibregl.Marker({ element: node, anchor: 'bottom' }).setLngLat(p.coord).addTo(map);
+        existing.set(p.id, m);
+      } else m.setLngLat(p.coord);
+      const node = m.getElement();
+      node.className = `poi-pin ${p.tone || ''} ${p.rating != null ? 'rated' : ''}`;
+      node.innerHTML = `<span class="poi-badge">${p.icon || ''}</span>${p.rating != null ? `<span class="poi-rating">${p.rating.toFixed(1)}</span>` : ''}${p.label ? `<span class="poi-label">${p.label}</span>` : ''}`;
+      node.setAttribute('aria-label', p.name || 'Place');
+    }
+  }, [pois]);
+
+  // The red pin for the place that was searched for.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!pin) {
+      markersRef.current.pin?.remove();
+      markersRef.current.pin = null;
+      return;
+    }
+    if (!markersRef.current.pin) markersRef.current.pin = new maplibregl.Marker({ element: el('search-pin', '<svg viewBox="0 0 24 34" width="30" height="42"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.4 12 34 12 34s12-13.6 12-22.3C24 5.2 18.6 0 12 0z" fill="#d93025"/><circle cx="12" cy="11.5" r="4.6" fill="#a50e0e"/></svg>'), anchor: 'bottom' }).setLngLat(pin.coord).addTo(map);
+    else markersRef.current.pin.setLngLat(pin.coord);
+  }, [pin]);
 
   // Switch between the 3D and 2D map.
   useEffect(() => {
@@ -550,7 +552,7 @@ export default function MapView({
     };
     if (readyRef.current) go();
     else map.once('am-ready', go);
-  }, [mode]);
+  }, [mode, styleKey]);
 
   return <div ref={containerRef} className="map" aria-label="Map" />;
 }

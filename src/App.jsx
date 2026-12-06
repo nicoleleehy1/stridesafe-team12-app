@@ -13,7 +13,7 @@ import { DEMO_COMMUTE } from './data/seed.js';
 import { categoryInfo } from './data/categories.js';
 import { callApi } from './lib/api.js';
 import { NEAR_ROUTE_M, ON_ROUTE_M } from './lib/hazards.js';
-import { distanceToLine, haversine } from './lib/geo.js';
+import { bboxOf, distanceToLine, haversine } from './lib/geo.js';
 import { rememberPlace, reversePlace, SF_BBOX } from './lib/geocode.js';
 import { avoidPolygons, preferWaypoints, touchesAvoided, traceShape } from './lib/drawnRoute.js';
 import { useOfficialReports } from './lib/officialReports.js';
@@ -24,16 +24,32 @@ import { nextManeuver, streetNear } from './lib/format.js';
 import { resizeImage, speak } from './lib/media.js';
 import { placeName, usePlacesVersion } from './lib/places.js';
 import {
-  activeReports, addReport, confirmReport, dismissReport, ledgerStore, logEvent, logFailure, removeReport, reportStore, settingsStore, useStore,
+  activeReports, addReport, confirmReport, dismissReport, eventStore, ledgerStore, logEvent, logFailure, removeReport, reportStore, settingsStore, useStore,
 } from './lib/store.js';
 import { useAdaptiveRoute } from './lib/useAdaptiveRoute.js';
 import { makeVoiceConfirm, useAudioReporting } from './lib/useAudioReporting.js';
 import { useWalk } from './lib/useWalk.js';
 import { RidesMapContext } from './lib/rides.js';
-import { useScooters } from './lib/useTransit.js';
+import { useScooters, useTransit } from './lib/useTransit.js';
 import { IconClose, IconScooter } from './components/Icons.jsx';
 import { pushReport, pushVote, startSharing, undoShared } from './lib/sharedReports.js';
 import { DeviceChrome } from './components/DeviceChrome.jsx';
+import { AskMaps } from './components/gm/AskMaps.jsx';
+import { ChoosePlace } from './components/gm/ChoosePlace.jsx';
+import { ContributeBody, ContributeHead } from './components/gm/ContributePage.jsx';
+import { ExploreBody, WeatherChip } from './components/gm/Explore.jsx';
+import { GmChips, GmNav, GmSearchPill, LayersCard, MapFabs } from './components/gm/GmChrome.jsx';
+import { GI } from './components/gm/GmIcons.jsx';
+import { GmSheet } from './components/gm/GmSheet.jsx';
+import { PlaceBody, PlaceHead } from './components/gm/PlaceSheet.jsx';
+import { ReviewComposer } from './components/gm/ReviewComposer.jsx';
+import { TrendingBody, TrendingHead } from './components/gm/Trending.jsx';
+import { YouBody, YouHead, YouTrail } from './components/gm/YouPage.jsx';
+import { TransitNearby } from './components/TransitNearby.jsx';
+import { useAreaName } from './lib/gm/area.js';
+import { iconForPlace, PIN_ICON, useNews, usePlaces } from './lib/gm/explore.js';
+import { addReview, isSaved, saveTrip, savedStore, setHomeWork, setName, togglePlace, useSaved } from './lib/gm/saved.js';
+import { useWeather } from './lib/gm/weather.js';
 
 const CONFIRM_PROMPT_M = 45;
 
@@ -49,6 +65,18 @@ export default function App() {
   const allReports = useStore(reportStore);
   useStore(ledgerStore);
   const settings = useStore(settingsStore);
+  const saved = useSaved();
+  // Where the walker is: real GPS if they allow it and are in San Francisco, otherwise the demo office.
+  const [userLoc, setUserLoc] = useState(null);
+  const [located, setLocated] = useState(false);
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => { const c = [p.coords.longitude, p.coords.latitude]; if (inSF(c)) { setUserLoc(c); setLocated(true); } },
+      () => {},
+      { timeout: 8000, maximumAge: 120000 },
+    );
+  }, []);
 
   // Shared reports from other walkers (Supabase), live.
   useEffect(() => startSharing(), []);
@@ -148,7 +176,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.active, route.usual, placesVersion]);
 
-  const currentCoord = useCallback(() => walk.pos || commute.start.coord, [walk.pos, commute]);
+  const currentCoord = useCallback(() => walk.pos || userLoc || commute.start.coord, [walk.pos, userLoc, commute]);
 
   /* ---------- feature 02: audio ---------- */
   const onAudioDraft = useCallback((draft) => {
@@ -388,7 +416,7 @@ export default function App() {
       .filter((r) => !r.official || (r.distanceM != null && r.distanceM <= NEAR_ROUTE_M)),
     [reports, lines],
   );
-  const showingOffer = route.offerOpen && !sheet;
+  const showingOffer = route.offerOpen && !sheet && walk.active;
   const altPreview = showingOffer && route.decision?.outcome === 'reroute' ? route.alt?.coords : null;
   const showUsual = route.using === 'alt' || altPreview;
   const maneuver = walk.active ? nextManeuver(route.active, walk.alongM) : null;
@@ -403,6 +431,146 @@ export default function App() {
     setTucked(true);
   }, []);
 
+  /* ---------- Google Maps style shell: Explore, place, search, Ask Maps ---------- */
+  const SF_CENTER = [-122.4394, 37.7649];
+  const [basemap, setBasemap] = useState('standard');
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [showReports, setShowReports] = useState(true);
+  const [mapView, setMapView] = useState(null); // live camera {center, zoom, bounds}
+  const [viewReq, setViewReq] = useState(null); // moves the camera: {key, center|bounds, zoom, padBottom}
+  const [exSnap, setExSnap] = useState(1);
+  const [placeSnap, setPlaceSnap] = useState(1);
+  const [chip, setChip] = useState(null); // home | work | bart | bus | scooters | late
+  const [place, setPlace] = useState(null);
+  const [trending, setTrending] = useState(false);
+  const [searching, setSearching] = useState(null); // {mode: 'search' | 'home' | 'work', listen?}
+  const [ask, setAsk] = useState(null); // {initial}
+  const [review, setReview] = useState(null);
+  const [youSub, setYouSub] = useState(null);
+  const [chipSnap, setChipSnap] = useState(0);
+  const here = userLoc || DEMO_COMMUTE.start.coord;
+  const center = mapView?.center || SF_CENTER;
+  const areaName = useAreaName(mapView);
+  const weather = useWeather(center);
+  const news = useNews();
+  const trendQ = usePlaces(center, 'trending', here);
+  const sightQ = usePlaces(center, 'sights', here);
+  const lateQ = usePlaces(chip === 'late' ? center : null, 'late', here);
+  const transitQ = useTransit(here, { enabled: chip === 'bart' || chip === 'bus' });
+  const wiki = trendQ.source === 'wikipedia';
+  const trendingPlaces = wiki ? trendQ.places.slice(0, 6) : trendQ.places;
+  const sights = wiki ? { ...trendQ, places: trendQ.places.slice(6, 14) } : sightQ;
+  const flyTo = (coord, zoom = 15.6, padBottom = 280) => setViewReq({ key: Date.now(), center: coord, zoom, padBottom });
+  const fitTo = (coords, padBottom = 480) => {
+    if (!coords.length) return;
+    setViewReq({ key: Date.now(), bounds: bboxOf(coords), padBottom, zoom: 15 });
+  };
+
+  function openPlace(p, { remember = true } = {}) {
+    if (remember && p.source !== 'google' && p.source !== 'wikipedia') rememberPlace(p);
+    setSearching(null); setTrending(false); setChip(null); setAsk(null); setTab('map'); setPanel('main'); setWelcome(false);
+    setPlace(p);
+    setPlaceSnap(1);
+    flyTo(p.coord, 16, 480);
+  }
+  function closePlace() { setPlace(null); }
+  const startPoint = () => (userLoc ? { label: 'Your location', coord: userLoc } : DEMO_COMMUTE.start);
+  function placeDirections(auto = false) {
+    const p = place;
+    if (!p) return;
+    rememberPlace({ id: p.id, name: p.name, where: p.where || p.address || '', coord: p.coord });
+    setPlace(null);
+    setFind({ step: 'compare', start: startPoint(), place: { id: p.id, name: p.name, where: p.where || p.address || '', coord: p.coord }, selected: null, autostart: auto });
+  }
+  async function share(p) {
+    const url = `https://www.openstreetmap.org/?mlat=${p.coord[1]}&mlon=${p.coord[0]}#map=17/${p.coord[1]}/${p.coord[0]}`;
+    try {
+      if (navigator.share) await navigator.share({ title: p.name, url });
+      else { await navigator.clipboard.writeText(url); notify('Link copied.'); }
+    } catch { /* cancelled */ }
+  }
+  function pickChip(id) {
+    if (chip === id) { setChip(null); setShowRides(false); return; }
+    setPlace(null); setTrending(false);
+    if (id === 'home' || id === 'work') {
+      const h = id === 'home' ? saved.home : saved.work;
+      if (!h) { setSearching({ mode: id }); return; }
+      setChip(null);
+      openPlace({ ...h, id: `saved-${id}`, name: h.name }, { remember: false });
+      return;
+    }
+    setChip(id);
+    setChipSnap(0);
+    if (id === 'scooters') { setShowRides(true); setViewReq({ key: Date.now(), center: here, zoom: 16, padBottom: 480 }); }
+    else { setShowRides(false); if (id === 'bart' || id === 'bus') flyTo(here, 14.8, 480); }
+  }
+  function closeChip() { setChip(null); setShowRides(false); }
+  function openTrending() {
+    setPlace(null); setChip(null);
+    setTrending(true);
+    setChipSnap(0);
+    const pts = [...trendingPlaces.map((p) => p.coord), ...news.items.filter((n) => n.place).map((n) => n.place.coord)];
+    fitTo(pts, 480);
+  }
+  function submitSearchPick(p) {
+    const mode = searching?.mode;
+    if (mode === 'home' || mode === 'work') {
+      setHomeWork(mode, p);
+      setSearching(null);
+      notify(`${mode === 'home' ? 'Home' : 'Office'} set to ${p.name}.`);
+      const h = savedStore.get()[mode];
+      openPlace({ ...h, id: `saved-${mode}`, name: h.name }, { remember: false });
+      return;
+    }
+    openPlace(p);
+  }
+  function showAskRoute(t) {
+    setAsk(null);
+    setTab('map');
+    setFind({ step: 'compare', start: { label: t.from.name, coord: t.from.coord }, place: t.to, selected: null });
+  }
+  const askCtx = {
+    home: saved.home, work: saved.work, here: { coord: here, name: 'Your location' }, area: areaName,
+    reports: scoringReports, signals: official.signals, dark, maxDetourPct: settings.maxDetourPct,
+  };
+  const myReports = allReports.filter((r) => r.mine);
+  const confirmedCount = useStore(eventStore).filter((e) => /confirmed a report/i.test(e.title)).length;
+  const nearbyAll = markerReports;
+  const poiList = useMemo(() => {
+    const pins = [];
+    const rated = (list, tone) => list.map((p) => ({ id: p.id, coord: p.coord, name: p.name, rating: p.rating ?? null, icon: iconForPlace(p), tone, label: p.rating == null ? p.name : null }));
+    if (trending) {
+      pins.push(...rated(trendingPlaces, 'red'));
+      news.items.filter((n) => n.place).forEach((n) => pins.push({ id: n.id, coord: n.place.coord, name: n.title, icon: PIN_ICON.news, tone: 'dark', label: null }));
+    } else if (chip === 'late') pins.push(...rated(lateQ.places, 'red'));
+    else if (chip === 'bart' || chip === 'bus') {
+      for (const s of transitQ.stops) {
+        const isBart = s.agency === 'BA';
+        if ((chip === 'bart') === isBart) pins.push({ id: `stop-${s.agency}-${s.id}`, coord: s.coord, name: s.name, icon: isBart ? PIN_ICON.train : PIN_ICON.bus, tone: isBart ? 'blue' : 'blue', label: s.name });
+      }
+    }
+    return pins;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trending, chip, trendingPlaces, news.items, lateQ.places, transitQ.stops]);
+  // Once the nearest stops are known, frame them together with you.
+  useEffect(() => {
+    if (chip !== 'bart' && chip !== 'bus') return;
+    const pts = transitQ.stops.filter((s) => (chip === 'bart') === (s.agency === 'BA')).map((s) => s.coord);
+    if (pts.length) fitTo([here, ...pts], 480);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chip, transitQ.stops.length]);
+  function onPoi(id) {
+    const p = [...trendingPlaces, ...lateQ.places].find((x) => x.id === id);
+    if (p) { openPlace(p, { remember: false }); return; }
+    const n = news.items.find((x) => x.id === id);
+    if (n) window.open(n.link, '_blank', 'noopener');
+  }
+  // "Start" on a place: pick the best route and begin once it is ready.
+  useEffect(() => {
+    if (find?.autostart && find.step === 'compare' && find.selected && compare.state === 'ready' && compare.options.length) startFromCompare();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [find?.autostart, find?.step, find?.selected, compare.state, compare.options.length]);
+
   function onRail(p) {
     setPanel(p);
     setTab('map');
@@ -415,12 +583,11 @@ export default function App() {
       setSheet(null);
       setTucked(false);
     }
-    if (t === 'report') setSheet({ type: 'chooser' });
-    if (t === 'profile') setSheet(null);
+    if (t === 'report' || t === 'profile') setSheet(null);
+    setPlace(null); setTrending(false); setChip(null); setSearching(null); setAsk(null); setReview(null); setYouSub(null); setLayersOpen(false);
   }
   function closeSheet() {
     setSheet(null);
-    if (tab === 'report') setTab('map');
     if (panel === 'alerts') setPanel('main');
   }
   const openSound = () => setSheet(listening ? { type: 'listening' } : settings.listenPref === null ? { type: 'permission' } : { type: 'listening' });
@@ -438,15 +605,15 @@ export default function App() {
   const dockProps = { collapsed: tucked, onCollapsedChange: setTucked };
   if (find?.step === 'search') {
     screen = (
-      <FindDestinationSheet
-        query={find.query}
-        onQuery={(q) => setFind((f) => ({ ...f, query: q }))}
+      <ChoosePlace
+        placeholder="Where to?"
         near={find.start.coord}
-        from={find.start.label}
-        usual={commute.id === DEMO_COMMUTE.id ? null : { id: 'usual', name: DEMO_COMMUTE.end.label, where: 'Usual walk', coord: DEMO_COMMUTE.end.coord }}
+        home={saved.home}
+        work={saved.work}
+        nearby={[...trendingPlaces, ...sights.places]}
         onPick={pickPlace}
         onChooseOnMap={() => setFind((f) => ({ ...f, step: 'pick' }))}
-        onCancel={() => setFind(null)}
+        onBack={() => setFind(null)}
       />
     );
   } else if (find?.step === 'pick') {
@@ -464,6 +631,13 @@ export default function App() {
         onChange={() => setFind((f) => ({ ...f, step: 'search', place: null, selected: null, drawn: null, strokes: [] }))}
         onDraw={() => openDraw()}
         onRecenter={() => setRecenterKey((k) => k + 1)}
+        saved={saved.trips.some((t) => t.id === `${find.start.coord.join(',')}>${find.place.coord.join(',')}`)}
+        onSave={() => {
+          const o = selectedOption || compare.options[0];
+          if (!o) return;
+          saveTrip({ from: { name: find.start.label, coord: find.start.coord }, to: { id: find.place.id, name: find.place.name, where: find.place.where, coord: find.place.coord }, minutes: o.route.durationMin, via: o.via || '' });
+          notify('Route saved to You.');
+        }}
       />
     );
   } else if (find?.step === 'draw') {
@@ -552,7 +726,7 @@ export default function App() {
     content = <AlertsSheet items={onRoute} placeOf={placeOf} onSelect={(id) => setSheet({ type: 'confirm', id })} onClose={closeSheet} />;
   } else if (s?.type === 'settings') {
     screen = <SettingsSheet onClose={closeSheet} onSound={openSound} listening={listening} />; // a full screen, not a sheet
-  } else if (tab === 'profile' || panel === 'nearby') {
+  } else if (tab === 'profile' || tab === 'report' || panel === 'nearby') {
     content = null; // full pages below
   } else if (showingOffer) {
     // Mid-walk a detour needs an answer, so it can't be shrunk.
@@ -565,15 +739,18 @@ export default function App() {
     layer = 'dock';
     content = <WalkingCard walk={walk} route={route} commute={commute} onReport={() => setSheet({ type: 'chooser' })} onEnd={() => endWalk()} {...dockProps} />;
   } else {
-    layer = 'dock';
-    content = <UsualWalkSheet commute={commute} usual={commute.id === DEMO_COMMUTE.id} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} onDraw={drawFromCommute} {...dockProps} />;
+    content = null; // idle: the Explore sheet is the home screen
   }
 
   const finding = Boolean(find);
   const modal = content && layer === 'modal';
   // A modal sheet takes the tab bar's place; the bar comes back when it closes.
-  const showNav = !screen && !finding && !modal;
-  const onMapScreen = !finding && tab !== 'profile' && panel !== 'nearby';
+  const gmOverlay = Boolean(ask || searching || review || youSub);
+  const showNav = !screen && !finding && !modal && !gmOverlay;
+  const onMapScreen = !finding && tab === 'map' && panel !== 'nearby';
+  // Idle Explore: nothing is walking, being compared or answered.
+  const gmMode = onMapScreen && !walk.active && !arrived && !pendingStart && !sheet && !showingOffer;
+  const exploring = !(walk.active || arrived || pendingStart || (find && find.step !== 'search' && find.step !== 'pick'));
   const rideVehicles = showRides && onMapScreen ? rides.data?.vehicles || [] : null;
   const others = compare.options.filter((o) => o.id !== find?.selected);
   const mapStart = comparing ? find.start : commute.start;
@@ -596,10 +773,17 @@ export default function App() {
     <div className="device">
     <div className="app" data-theme={theme}>
       <MapView
-        start={mapStart}
-        end={mapEnd}
-        activeCoords={drawingStep ? null : find?.step === 'compare' ? selectedOption?.route.coords : altPreview || route.active?.coords}
-        usualCoords={drawingStep ? compare.options.find((o) => o.id === 'opt-0')?.route.coords : find?.step === 'compare' ? others[0]?.route.coords : showUsual ? route.usual?.coords : null}
+        start={exploring ? { ...mapStart, hidden: true } : mapStart}
+        end={exploring ? { ...mapEnd, hidden: true } : mapEnd}
+        basemap={basemap}
+        explore={exploring}
+        view={viewReq}
+        onView={setMapView}
+        pois={poiList}
+        onPoi={onPoi}
+        pin={place ? { coord: place.coord } : null}
+        activeCoords={exploring ? null : drawingStep ? null : find?.step === 'compare' ? selectedOption?.route.coords : altPreview || route.active?.coords}
+        usualCoords={exploring ? null : drawingStep ? compare.options.find((o) => o.id === 'opt-0')?.route.coords : find?.step === 'compare' ? others[0]?.route.coords : showUsual ? route.usual?.coords : null}
         routeLabel={find?.step === 'compare' || drawingStep ? null : route.using === 'alt' || altPreview ? 'Safer route' : null}
         routeTone={routeTone}
         zones={find ? null : route.decision?.zones}
@@ -610,14 +794,14 @@ export default function App() {
           onStroke: addStroke,
         } : null}
         padBottom={find?.step === 'compare' ? 470 : drawingStep ? 300 : walk.active ? 230 : 360}
-        reports={markerReports}
+        reports={showReports ? markerReports : []}
         labelIds={avoidedIds}
-        user={walk.pos}
+        user={walk.pos || userLoc || DEMO_COMMUTE.start.coord}
         selectedId={selectedId}
         onSelectReport={(id) => setSheet({ type: 'confirm', id })}
         recenterKey={recenterKey}
         follow={walk.active}
-        mode={settings.mapMode || '3d'}
+        mode={exploring ? (settings.mapMode || '2d') : (settings.mapMode || '3d')}
         theme={theme}
         vehicles={rideVehicles}
       />
@@ -631,9 +815,9 @@ export default function App() {
 
       {drawingStep && <DrawHintBar kind={find.kind} onCancel={() => setFind(null)} />}
       {find?.step === 'pick' && <PickOnMapBar onCancel={() => setFind((f) => ({ ...f, step: 'search' }))} />}
-      {onMapScreen && (walk.active ? <TurnCard maneuver={maneuver} /> : <SearchPill destination={commute.end.label} usual={commute.id === DEMO_COMMUTE.id} onClick={() => openFind()} />)}
-      {onMapScreen && <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />}
-      {onMapScreen && (
+      {onMapScreen && walk.active && <TurnCard maneuver={maneuver} />}
+      {onMapScreen && (walk.active || arrived || pendingStart) && <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />}
+      {onMapScreen && (walk.active || arrived || pendingStart) && (
         <RoundButtons
           low={walk.active}
           listening={listening}
@@ -642,7 +826,7 @@ export default function App() {
           onRecenter={() => setRecenterKey((k) => k + 1)}
         />
       )}
-      {rideVehicles && (
+      {rideVehicles && !gmMode && (
         <div className="float rides-chip" role="status">
           <IconScooter width={18} height={18} />
           <span>
@@ -666,18 +850,195 @@ export default function App() {
           onClose={() => setPanel('main')}
         />
       )}
-      {tab === 'profile' && !finding && panel !== 'nearby' && (
-        <ProfilePage onSettings={() => setSheet({ type: 'settings' })} />
+      {youSub === 'activity' && (
+        <div className="gm-overlay">
+          <button className="gm-back" onClick={() => setYouSub(null)}><GI n="back" size={24} />You</button>
+          <ProfilePage onSettings={() => { setYouSub(null); setSheet({ type: 'settings' }); }} />
+        </div>
+      )}
+
+      {/* ---- Google Maps style shell ---- */}
+      {gmMode && !gmOverlay && (
+        <>
+          <div className="gm-top">
+            <GmSearchPill
+              name={saved.name}
+              onSearch={() => setSearching({ mode: 'search' })}
+              onMic={() => setSearching({ mode: 'search', listen: true })}
+              onAsk={() => setAsk({})}
+              onProfile={() => onTab('profile')}
+            />
+            <GmChips
+              active={chip}
+              onPick={pickChip}
+              chips={[
+                { id: 'home', label: 'Home', icon: 'home' },
+                { id: 'work', label: saved.work?.kind || 'Office', icon: 'work' },
+                { id: 'bart', label: 'BART', icon: 'train' },
+                { id: 'bus', label: 'Bus', icon: 'bus' },
+                { id: 'scooters', label: 'Scooters', icon: 'scooter' },
+                { id: 'late', label: 'Open late', icon: 'restaurant' },
+              ]}
+            />
+          </div>
+          <MapFabs
+            located={located}
+            onLayers={() => setLayersOpen((o) => !o)}
+            onLocate={() => { setRecenterKey((k) => k + 1); }}
+            onDirections={() => setSearching({ mode: 'search' })}
+          />
+          {layersOpen && (
+            <LayersCard
+              basemap={basemap}
+              onBasemap={(b) => { setBasemap(b); setLayersOpen(false); }}
+              mode={settings.mapMode || '2d'}
+              onMode={(m) => settingsStore.set((x) => ({ ...x, mapMode: m }))}
+              showReports={showReports}
+              onShowReports={setShowReports}
+              onClose={() => setLayersOpen(false)}
+            />
+          )}
+
+          {place ? (
+            <GmSheet key="place" snaps={['min', 'half', 'full']} snap={placeSnap} onSnap={setPlaceSnap} label={place.name}
+              {...PlaceHead({ place, saved: isSaved(saved, place), onSave: () => togglePlace(place), onShare: () => share(place), onClose: closePlace })}>
+              <PlaceBody
+                place={place}
+                from={here}
+                weather={weather}
+                nearby={allReports}
+                reviews={saved.reviews}
+                onDirections={() => placeDirections(false)}
+                onStart={() => placeDirections(true)}
+                onAsk={() => setAsk({ initial: `Is it safe to walk to ${place.name} right now?` })}
+                onShare={() => share(place)}
+                onReview={() => setReview(place)}
+                onReport={() => { setTab('report'); setPlace(null); }}
+              />
+            </GmSheet>
+          ) : trending ? (
+            <GmSheet key="trend" snaps={['half', 'full']} snap={chipSnap} onSnap={setChipSnap} label="Trending on Maps"
+              head={<TrendingHead />}
+              trail={<button className="gm-circle" onClick={() => setTrending(false)} aria-label="Close"><GI n="close" size={24} /></button>}>
+              <TrendingBody
+                places={trendingPlaces}
+                news={news.items}
+                saved={(p) => isSaved(saved, p)}
+                onSave={togglePlace}
+                onPlace={(p) => openPlace(p, { remember: false })}
+                onNews={(n) => window.open(n.link, '_blank', 'noopener')}
+              />
+            </GmSheet>
+          ) : chip ? (
+            <GmSheet key={`chip-${chip}`} snaps={['half', 'full']} snap={chipSnap} onSnap={setChipSnap} label="Nearby"
+              head={<h1 className="gm-title">{{ bart: 'BART near you', bus: 'Muni near you', scooters: 'Scooters near you', late: 'Open late' }[chip]}</h1>}
+              trail={<button className="gm-circle" onClick={closeChip} aria-label="Close"><GI n="close" size={24} /></button>}>
+              {chip === 'late' ? (
+                lateQ.status === 'loading' ? <p className="gm-empty">Looking for places that are open now…</p> : (
+                  <TrendingBody places={lateQ.places} news={[]} saved={(p) => isSaved(saved, p)} onSave={togglePlace} onPlace={(p) => openPlace(p, { remember: false })} onNews={() => {}} />
+                )
+              ) : (
+                <TransitNearby coord={here} only={chip === 'bus' ? 'muni' : chip} bare />
+              )}
+            </GmSheet>
+          ) : (
+            <GmSheet key="explore" snaps={['min', 'peek', 'full']} snap={exSnap} onSnap={setExSnap} label="Explore"
+              head={<h1 className="gm-area">{areaName}</h1>} trail={<WeatherChip weather={weather} />}>
+              <ExploreBody
+                trending={{ ...trendQ, places: trendingPlaces }}
+                sights={sights}
+                news={news}
+                usual={{ name: commute.name, sub: `${route.usual ? `${route.usual.durationMin} min walk` : 'Your usual walk'}${route.decision?.outcome === 'reroute' ? ', safer route ready' : ''}` }}
+                onAsk={(prompt) => setAsk({ initial: prompt })}
+                onPlace={(p) => openPlace(p, { remember: false })}
+                onSeeTrending={openTrending}
+                onSeeAllSights={() => { setExSnap(2); }}
+                onBrief={() => setPanel('nearby')}
+                onOpenLate={() => pickChip('late')}
+                onStartUsual={startWalk}
+              />
+            </GmSheet>
+          )}
+        </>
+      )}
+
+      {tab === 'profile' && !finding && !modal && !gmOverlay && panel !== 'nearby' && (
+        <GmSheet key="you" snaps={['full']} label="You" head={<YouHead />} trail={<YouTrail onAlerts={() => { setTab('map'); setSheet({ type: 'alerts' }); }} count={onRoute.length} />}>
+          <YouBody
+            saved={saved}
+            alertCount={onRoute.length}
+            onPlace={(p) => { setTab('map'); openPlace(p, { remember: false }); }}
+            onTrip={(t) => { setTab('map'); setFind({ step: 'compare', start: t.from, place: t.to, selected: null }); }}
+            onHomeWork={(k) => { setTab('map'); pickChip(k); }}
+            onActivity={() => setYouSub('activity')}
+            onSettings={() => setSheet({ type: 'settings' })}
+            onName={() => { const n = window.prompt('Your name', saved.name || ''); if (n != null) setName(n); }}
+          />
+        </GmSheet>
+      )}
+      {tab === 'report' && !finding && !modal && !gmOverlay && panel !== 'nearby' && (
+        <GmSheet key="contribute" snaps={['full']} label="Contribute" head={<ContributeHead />}>
+          <ContributeBody
+            name={saved.name}
+            mine={myReports}
+            confirmed={confirmedCount}
+            reviews={saved.reviews.length}
+            listening={listening}
+            onPhoto={openCamera}
+            onPostPhoto={openCamera}
+            onSound={() => setSheet(listening ? { type: 'listening' } : { type: 'permission' })}
+            onDescribe={() => setSheet({ type: 'notice', draft: { source: 'manual', coord: currentCoord(), aiGenerated: false } })}
+            onStreet={() => setSheet({ type: 'notice', reason: 'Pick what changed on this street.', draft: { source: 'manual', coord: currentCoord(), aiGenerated: false } })}
+            onReview={() => setReview(place || { id: 'review-here', name: areaName || 'San Francisco', coord: here })}
+            onListen={openSound}
+            onProfile={() => onTab('profile')}
+          />
+        </GmSheet>
+      )}
+
+      {ask && (
+        <AskMaps
+          name={saved.name}
+          ctx={askCtx}
+          initial={ask.initial}
+          onClose={() => setAsk(null)}
+          onRoute={showAskRoute}
+          onNearby={(c) => { setAsk(null); setTab('map'); pickChip(c === 'open_late' ? 'late' : c); }}
+          onReport={() => { setAsk(null); setTab('report'); }}
+          onNeed={(k) => { setAsk(null); setSearching({ mode: k }); }}
+        />
+      )}
+      {searching && (
+        <ChoosePlace
+          placeholder={searching.mode === 'home' ? 'Set your home' : searching.mode === 'work' ? 'Set your office' : 'Search here'}
+          near={here}
+          home={searching.mode === 'search' ? saved.home : null}
+          work={searching.mode === 'search' ? saved.work : null}
+          nearby={[...trendingPlaces, ...sights.places]}
+          autoListen={searching.listen}
+          onPick={submitSearchPick}
+          onBack={() => setSearching(null)}
+        />
+      )}
+      {review && (
+        <ReviewComposer
+          place={review}
+          choices={[...(place ? [place] : []), ...saved.places, review].filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i)}
+          name={saved.name}
+          onPlace={setReview}
+          onClose={() => setReview(null)}
+          onPost={(r) => { addReview(r); setReview(null); notify('Review saved on this device.'); }}
+        />
       )}
 
       <div className={`sheet-layer ${layer} ${showNav ? '' : 'no-nav'}`} key={layer}>{content}</div>
       {screen}
       {toast && <div className="toast" role="status">{toast}</div>}
-      {showNav && <BottomNav tab={panel === 'nearby' ? null : tab} onTab={onTab} />}
+      {showNav && <GmNav tab={panel === 'nearby' ? null : tab} onTab={onTab} />}
       {welcome && !walk.active && (
         <Welcome
           dark={theme === 'dark'}
-          onFind={(q) => openFind(q)}
+          onFind={(q) => { setWelcome(false); setSearching({ mode: 'search', q }); }}
           onSkip={() => setWelcome(false)}
         />
       )}

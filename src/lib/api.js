@@ -13,6 +13,7 @@ const OP_LABEL = {
   'analyze-audio': 'Audio analyzer',
   'analyze-photo': 'Vision analyzer',
   'merge-reports': 'Report merger',
+  ask: 'Ask Maps',
 };
 
 export async function callApi(endpoint, payload, { timeoutMs = 30000, onFailHandled = '' } = {}) {

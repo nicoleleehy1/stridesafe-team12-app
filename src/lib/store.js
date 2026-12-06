@@ -24,7 +24,7 @@ const ls = {
   },
 };
 
-function createStore(key, initial) {
+export function createStore(key, initial) {
   let state = ls.get(key, null) ?? initial();
   const listeners = new Set();
   return {

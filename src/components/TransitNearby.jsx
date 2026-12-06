@@ -53,20 +53,20 @@ function Scooters({ coord }) {
   );
 }
 
-export function TransitNearby({ coord }) {
+export function TransitNearby({ coord, only = null, bare = false }) {
   const { status, stops, error } = useTransit(coord);
   if (status === 'idle') return null;
   // One block per system, like the scooters block: all BART stations together, all Muni stops together.
   const groups = [
     { id: 'bart', title: 'BART', noun: 'station', stops: stops.filter((s) => s.agency === 'BA') },
     { id: 'muni', title: 'Muni', noun: 'stop', stops: stops.filter((s) => s.agency !== 'BA') },
-  ].filter((g) => g.stops.length);
+  ].filter((g) => g.stops.length && (!only || only === g.id));
   return (
-    <section aria-label="Rides near you">
-      <h2 className="brief-section">Rides near you <span>live from 511</span></h2>
+    <section aria-label="Rides near you" className={bare ? 'gm-transit' : ''}>
+      {!bare && <h2 className="brief-section">Rides near you <span>live from 511</span></h2>}
       {status === 'loading' && <div role="status" aria-label="Checking the next trains and buses"><span className="skeleton skeleton-card" /><span className="skeleton skeleton-card" /></div>}
       {status === 'error' && !stops.length && <p className="brief-empty">Live times aren’t available right now ({error}).</p>}
-      {status !== 'loading' && !stops.length && status !== 'error' && <p className="brief-empty">No BART or Muni stops within a short walk.</p>}
+      {status !== 'loading' && !stops.length && status !== 'error' && only !== 'scooters' && <p className="brief-empty">No BART or Muni stops within a short walk.</p>}
       <div className="transit-list">
         {groups.map((g) => (
           <article key={g.id} className="transit-stop">
@@ -98,7 +98,7 @@ export function TransitNearby({ coord }) {
             </ul>
           </article>
         ))}
-        <Scooters coord={coord} />
+        {(!only || only === 'scooters') && <Scooters coord={coord} />}
       </div>
     </section>
   );

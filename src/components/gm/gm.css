@@ -385,3 +385,7 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .gm-sheet .gm-trend h3, .gm-sheet .gm-news h3, .gm-sheet .gm-alert h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .gm-sheet .gm-ride { padding: 18px 16px; }
 .gm-sheet .gm-trend-hit, .gm-sheet .gm-alert button { height: 100%; }
+
+/* Cards are fixed height; buttons center their content vertically by default, so pin everything to the top. */
+.gm-trend-hit, .gm-alert button, .gm-ride button { display: flex !important; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+.gm-trend, .gm-news, .gm-alert, .gm-ride, .gm-sight { align-content: flex-start; }

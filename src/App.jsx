@@ -639,7 +639,7 @@ export default function App() {
         />
       )}
       {tab === 'profile' && !finding && panel !== 'nearby' && (
-        <ProfilePage onSettings={() => setSheet({ type: 'settings' })} onSound={openSound} listening={listening} />
+        <ProfilePage onSettings={() => setSheet({ type: 'settings' })} />
       )}
 
       <div className={`sheet-layer ${layer} ${showNav ? '' : 'no-nav'}`} key={layer}>{content}</div>

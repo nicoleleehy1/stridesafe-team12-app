@@ -383,10 +383,9 @@ textarea.field { resize: vertical; }
 .failure { padding: 12px 14px; font: var(--t-cap); font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .failure + .failure { border-top: 1px solid var(--hair); }
 .failure code { background: var(--fill); padding: 4px 6px; border-radius: 6px; word-break: break-all; font-size: 11px; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
-.stat { background: var(--surface); border-radius: 14px; padding: 12px; }
-.stat b { display: block; font: 600 22px/1.1 var(--font); letter-spacing: -.5px; }
-.stat span { font: var(--t-cap); color: var(--ink-2); }
+.hero-stat { display: flex; align-items: baseline; gap: 10px; margin: 4px 2px 14px; }
+.hero-stat b { font: 700 56px/1 var(--font); letter-spacing: -2px; }
+.hero-stat span { font: var(--t-sub); color: var(--ink-2); }
 
 /* source row on a report */
 .source-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font: var(--t-sub); color: var(--ink); text-decoration: none; }
@@ -580,3 +579,41 @@ button.sticker { cursor: pointer; }
 .brief-hero[data-part='evening']::after { background: linear-gradient(180deg, rgba(20, 18, 50, .38), transparent 55%); }
 .brief-title-art, .brief-sticker { z-index: 1; }
 .brief-title-art { text-shadow: 0 2px 16px rgba(30, 24, 60, .5); }
+
+
+/* ---- mobile pass: touch, feedback, loading, motion ---- */
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior-y: none; }
+button, a, .list-row, .chip, .option, input[type='range'] { touch-action: manipulation; }
+.bottom-nav, .sheet-head, .segmented, .nav-item, .side-rail, .round-btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* 44pt hit areas without changing how anything looks */
+.close-btn, .icon-btn, .brief-close, .brief-back { position: relative; }
+.close-btn::after, .icon-btn::after, .brief-close::after { content: ''; position: absolute; inset: -8px; }
+.back-btn { height: 44px; min-width: 44px; }
+.segmented button { height: 36px; }
+.chip { min-height: 40px; }
+.nav-item { font-size: 11px; }
+
+/* press feedback on everything tappable */
+button:not(:disabled):not(.sticker), a.list-row, .option { transition: transform .12s ease, opacity .12s ease, background-color .12s ease; }
+button:active:not(:disabled):not(.sticker):not(.list-row), .option:active { transform: scale(.97); opacity: .85; }
+.list-row:is(button, a):active { background: var(--fill); }
+.sticker:active { filter: brightness(.95) drop-shadow(0 3px 6px rgba(40, 30, 20, .22)); }
+
+/* skeletons instead of spinners for content that loads */
+.skeleton { display: block; border-radius: 12px; background: linear-gradient(90deg, var(--fill) 25%, var(--fill-strong) 37%, var(--fill) 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
+.skeleton-row { height: 48px; margin: 8px 0; }
+.skeleton-card { height: 84px; margin-bottom: 10px; border-radius: 16px; }
+.brief .skeleton { background: linear-gradient(90deg, #efede8 25%, #e3e0d8 37%, #efede8 63%); background-size: 400% 100%; }
+@keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+/* inline destructive confirm */
+.confirm-row { display: flex; gap: 10px; padding: 12px 14px; }
+.confirm-row button { flex: 1; height: 44px; border-radius: 12px; border: none; font: 600 16px/1 var(--font); }
+.confirm-row .cancel { background: var(--fill); color: var(--ink); }
+.confirm-row .erase { background: var(--danger); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

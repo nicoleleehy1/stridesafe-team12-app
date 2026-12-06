@@ -60,7 +60,7 @@ export function OtherWays({ from, to, walk, selected, onSelect }) {
   return (
     <div className="other-ways">
       <Segmented label="What matters most" value={priority} onChange={setPriority} options={PRIORITIES} />
-      {status === 'loading' && <p className="sub" style={{ marginBottom: 8 }}><span className="spinner" />Checking transit…</p>}
+      {status === 'loading' && <div role="status" aria-label="Checking transit"><span className="skeleton skeleton-card" /><span className="skeleton skeleton-card" /></div>}
       {status === 'error' && <p className="warn" style={{ marginBottom: 8 }}>Transit options aren’t available ({error}).</p>}
       <div className="options" role="radiogroup" aria-label="Ways to go">
         {ranked.map((t, i) => (

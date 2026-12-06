@@ -277,7 +277,7 @@ export function ReviewSheet({ draft, place, onPost, onCancel, onRetake }) {
               <button key={c} className={`chip sm ${form.category === c ? 'on' : ''}`} onClick={() => set('category', c)}>{categoryInfo(c).label}</button>
             ))}
           </div>
-          <input className="field" aria-label="Title" value={form.title} maxLength={60} onChange={(e) => set('title', e.target.value)} />
+          <input className="field" aria-label="Title" autoComplete="off" enterKeyHint="next" value={form.title} maxLength={60} onChange={(e) => set('title', e.target.value)} />
           <textarea className="field" aria-label="Details" rows={3} placeholder="What and where, e.g. north sidewalk dark for half a block" value={form.description} maxLength={400} onChange={(e) => set('description', e.target.value)} />
           <Segmented
             label="Impact"

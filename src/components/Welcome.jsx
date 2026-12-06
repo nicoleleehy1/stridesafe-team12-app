@@ -41,7 +41,7 @@ export function Welcome({ dark, onFind, onSkip }) {
         <h1>{dark ? 'Where would you like to go?' : 'Where are we off to today?'}</h1>
         <label className="welcome-field">
           <IconPin width={22} height={22} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Enter a destination" aria-label="Destination" enterKeyHint="go" autoComplete="off" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Enter a destination" aria-label="Destination" enterKeyHint="go" inputMode="search" autoComplete="off" autoCorrect="off" autoCapitalize="words" />
         </label>
         <Btn type="submit">Find my route</Btn>
         <button type="button" className="welcome-skip" onClick={onSkip}>Skip for now.</button>

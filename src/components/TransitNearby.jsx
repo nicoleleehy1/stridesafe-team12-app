@@ -59,7 +59,7 @@ export function TransitNearby({ coord }) {
   return (
     <section aria-label="Rides near you">
       <h2 className="brief-section">Rides near you <span>live from 511</span></h2>
-      {status === 'loading' && <p className="brief-empty">Checking the next trains and buses…</p>}
+      {status === 'loading' && <div role="status" aria-label="Checking the next trains and buses"><span className="skeleton skeleton-card" /><span className="skeleton skeleton-card" /></div>}
       {status === 'error' && !stops.length && <p className="brief-empty">Live times aren’t available right now ({error}).</p>}
       {status !== 'loading' && !stops.length && status !== 'error' && <p className="brief-empty">No BART or Muni stops within a short walk.</p>}
       <div className="transit-list">

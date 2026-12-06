@@ -6,11 +6,11 @@ import { fmtCost } from '../lib/api.js';
 import { timeAgo } from '../lib/media.js';
 import { eventStore, failureStore, ledgerStore, resetAll, settingsStore, totalCost, useStore } from '../lib/store.js';
 import { Btn, PageTop, Row, Segmented } from './Chrome.jsx';
-import { IconGear, IconMic } from './Icons.jsx';
+import { IconGear } from './Icons.jsx';
 
 const TONIGHT_MS = 12 * 3600 * 1000;
 
-export function ProfilePage({ onSettings, onSound, listening }) {
+export function ProfilePage({ onSettings }) {
   const [view, setView] = useState('walk');
   const events = useStore(eventStore);
   const ledger = useStore(ledgerStore);
@@ -27,10 +27,10 @@ export function ProfilePage({ onSettings, onSound, listening }) {
       </div>
       <h1 className="large-title">Tonight</h1>
 
-      <div className="stats">
-        <div className="stat"><b>{posted}</b><span>Reports posted</span></div>
-        <div className="stat"><b>{changes}</b><span>Route changes</span></div>
-        <div className="stat"><b>{fmtCost(costTonight)}</b><span>AI usage</span></div>
+      <div className="hero-stat"><b>{posted}</b><span>{posted === 1 ? 'report posted' : 'reports posted'}</span></div>
+      <div className="list">
+        <Row title="Route changes" trail={String(changes)} />
+        <Row title="AI usage" trail={fmtCost(costTonight)} />
       </div>
 
       <div style={{ margin: '16px 0 12px' }}>
@@ -87,18 +87,13 @@ export function ProfilePage({ onSettings, onSound, listening }) {
           </div>
         )
       )}
-
-      <p className="section-label">Shortcuts</p>
-      <div className="list">
-        <Row icon={<IconMic width={18} height={18} />} title="Sound detection" trail={listening ? 'On' : 'Off'} chevron onClick={onSound} />
-        <Row icon={<IconGear width={18} height={18} />} title="Settings" chevron onClick={onSettings} />
-      </div>
     </section>
   );
 }
 
 export function SettingsSheet({ onClose, onSound, listening }) {
   const s = useStore(settingsStore);
+  const [confirming, setConfirming] = useState(false);
   const set = (k, v) => settingsStore.set((st) => ({ ...st, [k]: v }));
   const toggle = (k, checked, label) => <input className="toggle" type="checkbox" checked={checked} onChange={(e) => set(k, e.target.checked)} aria-label={label} />;
   return (
@@ -143,10 +138,14 @@ export function SettingsSheet({ onClose, onSound, listening }) {
       <p className="section-label">Demo</p>
       <div className="list">
         <Row title="Demo walk" trail={toggle('demoWalk', s.demoWalk, 'Demo walk')} />
-        <Row
-          title={<span style={{ color: 'var(--danger)' }}>Reset demo data</span>}
-                    onClick={() => { if (window.confirm('Reset demo reports, activity, AI cost ledger and failure log on this device?')) resetAll(); }}
-        />
+        {confirming ? (
+          <div className="confirm-row" role="alertdialog" aria-label="Erase demo data">
+            <button className="cancel" onClick={() => setConfirming(false)}>Cancel</button>
+            <button className="erase" onClick={() => { resetAll(); setConfirming(false); }}>Erase</button>
+          </div>
+        ) : (
+          <Row title={<span style={{ color: 'var(--danger)' }}>Reset demo data</span>} onClick={() => setConfirming(true)} />
+        )}
       </div>
       <div style={{ height: 24 }} />
       <Btn kind="secondary" className="block" onClick={onClose}>Done</Btn>

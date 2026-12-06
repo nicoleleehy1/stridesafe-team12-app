@@ -61,7 +61,11 @@ export function FindDestinationSheet({ query, onQuery, near, from, usual, onPick
           placeholder="Search San Francisco"
           aria-label="Search for a destination"
           enterKeyHint="search"
+          inputMode="search"
           autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
         />
         {query && <button className="close-btn" onClick={() => onQuery('')} aria-label="Clear search"><IconClose width={14} height={14} strokeWidth={2.4} /></button>}
       </div>
@@ -74,7 +78,7 @@ export function FindDestinationSheet({ query, onQuery, near, from, usual, onPick
       {searching && (
         <>
           <p className="section-label">Places</p>
-          {state === 'loading' && !results.length && <p className="sub" style={{ padding: '4px' }}><span className="spinner" />Searching…</p>}
+          {state === 'loading' && !results.length && <div role="status" aria-label="Searching"><span className="skeleton skeleton-row" /><span className="skeleton skeleton-row" /><span className="skeleton skeleton-row" /></div>}
           {state === 'error' && <p className="sub" style={{ padding: '4px' }}>Search isn’t reachable right now. Try Choose on map.</p>}
           {state === 'ready' && !results.length && <p className="sub" style={{ padding: '4px' }}>No places in San Francisco match “{query.trim()}”.</p>}
           {results.length > 0 && (
@@ -164,7 +168,7 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
         )}
         {way === 'walk' ? (
           <>
-            {state === 'loading' && <p className="sub" style={{ marginBottom: 8 }}><span className="spinner" />Finding walking routes…</p>}
+            {state === 'loading' && <div role="status" aria-label="Finding walking routes"><span className="skeleton skeleton-card" /><span className="skeleton skeleton-card" /></div>}
             {state === 'error' && <p className="warn" style={{ marginBottom: 8 }}>Walking directions aren’t available. You can still start a straight-line route.</p>}
             <div className="options" role="radiogroup" aria-label="Routes">
               {options.map((o) => (

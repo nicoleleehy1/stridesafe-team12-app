@@ -293,21 +293,56 @@ div.gm-reply { font-size: 16px; line-height: 1.45; display: flex; flex-direction
 .gm-trend .gm-sub, .gm-sight .gm-sub, .gm-news .gm-sub, .gm-trend .gm-meta, .gm-sight .gm-meta, .gm-trend .gm-open, .gm-about { color: #5f6368; }
 .gm-trend .gm-meta b, .gm-sight .gm-meta b { color: #1f1f1f; }
 
-/* Legacy sheets (compare routes, walk, report) take the Google blue so the whole app reads as one. */
-.app[data-theme='light'], .app[data-theme='dark'] { --accent: #0b57d0; --accent-press: #0842a0; --accent-ink: #ffffff; --accent-soft: #e8f0fe; --accent-line: #0b57d0; }
-.app[data-theme='dark'] { --accent: #8ab4f8; --accent-press: #669df6; --accent-ink: #062e6f; --accent-soft: rgba(138,180,248,.16); --accent-line: #8ab4f8; }
-.user-dot { background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.2), 0 0 0 9px rgba(26,115,232,.22); }
-.gm-savedrow-main > span:not(.gm-savedrow-ico) { display: flex; flex-direction: column; min-width: 0; font-size: 17px; }
-.gm-savedrow-main small { color: var(--gm-ink2); font-size: 14px; }
-.gm-savedrow-main b { font-weight: 500; }
-
-/* BART / Bus / Scooters sheets reuse the live 511 blocks in the Maps list style */
-.gm-transit { padding: 0 20px; font-family: var(--gm-font); }
-.gm-transit .transit-list { gap: 12px; }
-.gm-transit .transit-stop { background: var(--gm-grey); border: 0; box-shadow: none; border-radius: 20px; padding: 14px 16px; color: var(--gm-ink); }
-.gm-transit .transit-name span, .gm-transit .transit-mins, .gm-transit .transit-none, .gm-transit .transit-none-row, .gm-transit .brief-empty { color: var(--gm-ink2); }
-.gm-transit .transit-stop li { border-top-color: var(--gm-line); }
-.gm-transit .transit-mins.soon { color: var(--gm-ink); }
-.gm-transit .transit-stop-head { font-weight: 500; }
-.gm-transit .transit-map-btn { border-top-color: var(--gm-line); color: var(--gm-blue); }
-.gm-transit .transit-open { color: var(--gm-ink2); }
+/* ---------- Adaptive Map flavour: sodium amber, warm ink, Inter, night navy ---------- */
+.app {
+  --gm-font: 'Inter', system-ui, sans-serif;
+  --gm-amber: #ffb21a; --gm-amber-press: #f0a300; --gm-amber-ink: #15120b; --gm-amber-soft: #fff3d6;
+  --gm-ink: #1a1814; --gm-ink2: #5b5b5b; --gm-grey: #f2f2f0; --gm-line: #e6e3dc; --gm-tonal: #fff3d6; --gm-blue: #8a5a00;
+  --gm-nav: #ffffff; --gm-pillbg: #ffffff;
+}
+.app[data-theme='dark'] {
+  --gm-bg: #121821; --gm-ink: #f3eee4; --gm-ink2: #9aa6b5; --gm-grey: #1a2230; --gm-line: #263143; --gm-tonal: rgba(255,178,26,.16); --gm-blue: #ffb21a;
+  --gm-nav: #0d131b; --gm-pillbg: #1a2230;
+}
+.gm-area, .gm-title, .gm-h2, .gm-place-title, .gm-ask-hello h1, .gm-trend-title { font-weight: 700; letter-spacing: -.5px; }
+.gm-h2 { font-size: 21px; }
+.gm-area { font-size: 27px; }
+/* amber actions */
+.gm-btn-primary, .gm-send, .gm-fab.primary { background: var(--gm-amber) !important; color: var(--gm-amber-ink) !important; font-weight: 600; }
+button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-amber-press) !important; }
+.gm-btn-tonal, .gm-wide { background: var(--gm-tonal) !important; color: var(--gm-ink) !important; font-weight: 600; }
+.app[data-theme='light'] .gm-btn-tonal, .app[data-theme='light'] .gm-wide { background: var(--gm-amber-soft) !important; }
+.gm-wide.left { background: var(--gm-grey) !important; font-weight: 500; }
+.gm-link { color: #8a5a00 !important; } .app[data-theme='dark'] .gm-link { color: var(--gm-amber) !important; }
+.gm-pill-ask { background: var(--gm-amber) !important; color: var(--gm-amber-ink) !important; }
+.gm-pill-ask b { font-weight: 600; }
+.gm-pill-ask svg { color: var(--gm-amber-ink); }
+.gm-askword { color: #8a5a00; } .app[data-theme='dark'] .gm-askword { color: var(--gm-amber); }
+.gm-askword svg, .gm-ask-title svg, .gm-thinking svg { color: #e09400; }
+.gm-chip svg { color: #e09400; }
+.gm-chip.on { background: var(--gm-amber) !important; color: var(--gm-amber-ink) !important; }
+.gm-chip.on svg { color: var(--gm-amber-ink); }
+.gm-nav-item.on .gm-nav-pill, .app[data-theme='dark'] .gm-nav-item.on .gm-nav-pill { background: var(--gm-amber); color: var(--gm-amber-ink); }
+.gm-nav { box-shadow: 0 -1px 0 var(--gm-line); }
+.gm-askcard { background: linear-gradient(135deg, #fff3d6, #ffe2a3) !important; color: #1a1814; }
+.app[data-theme='dark'] .gm-askcard { background: linear-gradient(135deg, #2a2415, #1a2230) !important; color: #f3eee4; }
+.gm-ask { background: linear-gradient(#fff3d6, var(--gm-bg) 38%); }
+.app[data-theme='dark'] .gm-ask { background: linear-gradient(#241f12, var(--gm-bg) 38%); }
+.gm-ask-hello h1 { color: #e09400; } .gm-ask-hello p { color: var(--gm-ink2); font-weight: 600; }
+.gm-bubble.user { background: var(--gm-amber); color: var(--gm-amber-ink); }
+.gm-progress i { background: var(--gm-amber); }
+.gm-fab.primary svg { color: var(--gm-amber-ink); }
+.gm-circle.on, .gm-circle.tonal { color: #8a5a00; } .app[data-theme='dark'] .gm-circle.on, .app[data-theme='dark'] .gm-circle.tonal { color: var(--gm-amber); }
+.gm-filter.on { color: var(--gm-ink) !important; background: var(--gm-tonal) !important; }
+.gm-layer-opt.on .gm-layer-art { border-color: var(--gm-amber); }
+.gm-layer-opt.on span:last-child { color: var(--gm-ink); font-weight: 600; }
+.gm-locdot { border-color: #1a73e8; }
+.poi-pin.news .poi-badge { background: #15120b; }
+.poi-badge { background: #e8590c; }
+.gm-pill { box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 18px rgba(21,18,11,.14); }
+.app[data-theme='dark'] .gm-pill-q { color: var(--gm-ink2); }
+.gm-trend-badge svg { color: #e09400; }
+.gm-quote b { color: #e09400; }
+.gm-badge-ring.done { border-color: var(--gm-amber); color: var(--gm-amber); }
+.gm-transit .transit-map-btn { color: #8a5a00; }
+.gm-avatar { background: #15120b; color: var(--gm-amber); }

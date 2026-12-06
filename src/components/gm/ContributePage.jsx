@@ -52,7 +52,7 @@ export function ContributeBody({ name, mine, confirmed, reviews, listening, onPh
       <section className="gm-tellmaps">
         <h2>Tell Maps <em>New!</em></h2>
         <p>Report with the help of AI</p>
-        <button className="gm-ai-pill" onClick={onPostPhoto}><GI n="addPlace" size={28} style={{ color: '#1a73e8' }} />Report this photo for me</button>
+        <button className="gm-ai-pill" onClick={onPostPhoto}><GI n="addPlace" size={28} style={{ color: '#e09400' }} />Report this photo for me</button>
       </section>
 
       <section className="gm-badge-card">

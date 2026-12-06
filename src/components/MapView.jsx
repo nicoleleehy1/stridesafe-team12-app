@@ -38,9 +38,9 @@ export function styleFor(basemap, theme) {
 }
 
 const ROUTE = {
-  route: '#1e8e5a', // a detour (safer route): green
+  route: '#ffb21a', // a detour (safer route): sodium amber
   routeEdge: '#ffffff',
-  routeNormal: '#1a73e8', // the normal route: Google blue
+  routeNormal: '#6b7a8c', // the normal route: slate
   routeNormalEdge: '#ffffff',
   drawPrefer: '#1a1814',
   drawPreferDark: '#f3eee4',

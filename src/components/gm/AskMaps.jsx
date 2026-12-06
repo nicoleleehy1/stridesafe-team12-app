@@ -64,7 +64,7 @@ export function AskMaps({ name, ctx, initial, onClose, onRoute, onNearby, onRepo
     <section className="gm-ask" aria-label="Ask Maps">
       <div className="gm-grab"><span className="gm-handle" /></div>
       <header className="gm-head">
-        <div className="gm-head-text"><span className="gm-ask-title"><AskIcon size={30} color="#1a73e8" />Ask Maps</span></div>
+        <div className="gm-head-text"><span className="gm-ask-title"><AskIcon size={30} color="#e09400" />Ask Maps</span></div>
         <div className="gm-head-trail">
           <button className="gm-circle" onClick={() => setTurns([])} aria-label="New chat"><GI n="edit" size={24} /></button>
           <button className="gm-circle" onClick={onClose} aria-label="Close"><GI n="close" size={24} /></button>
@@ -101,7 +101,7 @@ export function AskMaps({ name, ctx, initial, onClose, onRoute, onNearby, onRepo
                 {t.kind === 'need' && t.need && <button className="gm-btn-tonal" onClick={() => onNeed(t.need)}><GI n={t.need} size={22} />Set {t.need}</button>}
               </div>
             )))}
-            {busy && <p className="gm-thinking"><AskIcon size={20} color="#1a73e8" />Planning</p>}
+            {busy && <p className="gm-thinking"><AskIcon size={20} color="#e09400" />Planning</p>}
           </div>
         )}
       </div>

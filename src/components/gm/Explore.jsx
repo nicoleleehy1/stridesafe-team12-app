@@ -118,7 +118,7 @@ export function ExploreBody({ trending, sights, news, usual, onAsk, onPlace, onS
   return (
     <>
       <button className="gm-askcard" onClick={() => onAsk(prompt)}>
-        <span className="gm-askcard-title">Make plans with <span className="gm-askword"><AskIcon size={22} color="#1a73e8" />Ask Maps</span></span>
+        <span className="gm-askcard-title">Make plans with <span className="gm-askword"><AskIcon size={22} color="#e09400" />Ask Maps</span></span>
         <span className="gm-askcard-prompt"><span className="gm-reply">↪</span>{prompt}</span>
         <span className="gm-askcard-art" aria-hidden>
           <i style={{ background: '#fbd9d3' }}>🔦</i><i style={{ background: '#d6efd3' }}>🚶</i><i style={{ background: '#cfe0fb' }}>🌙</i>

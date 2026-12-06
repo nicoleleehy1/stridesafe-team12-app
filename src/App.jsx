@@ -38,7 +38,7 @@ import { DeviceChrome } from './components/DeviceChrome.jsx';
 import { AskMaps } from './components/gm/AskMaps.jsx';
 import { ChoosePlace } from './components/gm/ChoosePlace.jsx';
 import { ContributeBody, ContributeHead } from './components/gm/ContributePage.jsx';
-import { ExploreBody, WeatherChip } from './components/gm/Explore.jsx';
+import { ExploreBody } from './components/gm/Explore.jsx';
 import { GmChips, GmNav, GmSearchPill, LayersCard, MapFabs } from './components/gm/GmChrome.jsx';
 import { GI } from './components/gm/GmIcons.jsx';
 import { GmSheet } from './components/gm/GmSheet.jsx';
@@ -50,7 +50,6 @@ import { TransitNearby } from './components/TransitNearby.jsx';
 import { useAreaName } from './lib/gm/area.js';
 import { iconForPlace, PIN_ICON, useNews, usePlaces } from './lib/gm/explore.js';
 import { addReview, isSaved, saveTrip, savedStore, setHomeWork, setName, togglePlace, useSaved } from './lib/gm/saved.js';
-import { useWeather } from './lib/gm/weather.js';
 
 const CONFIRM_PROMPT_M = 45;
 
@@ -509,7 +508,6 @@ export default function App() {
   const here = userLoc || DEMO_COMMUTE.start.coord;
   const center = mapView?.center || SF_CENTER;
   const areaName = useAreaName(mapView);
-  const weather = useWeather(center);
   const news = useNews();
   const trendQ = usePlaces(center, 'trending', here);
   const sightQ = usePlaces(center, 'sights', here);
@@ -942,7 +940,7 @@ export default function App() {
             located={located}
             onLayers={() => setLayersOpen((o) => !o)}
             onLocate={() => { setRecenterKey((k) => k + 1); }}
-            onDirections={() => setSearching({ mode: 'search' })}
+            onSettings={() => setSheet({ type: 'settings' })}
           />
           {layersOpen && (
             <LayersCard
@@ -962,7 +960,6 @@ export default function App() {
               <PlaceBody
                 place={place}
                 from={here}
-                weather={weather}
                 nearby={allReports}
                 reviews={saved.reviews}
                 onDirections={() => placeDirections(false)}
@@ -1000,8 +997,9 @@ export default function App() {
             </GmSheet>
           ) : (
             <GmSheet key="explore" snaps={['min', 'peek', 'full']} snap={exSnap} onSnap={setExSnap} label="Explore"
-              head={<h1 className="gm-area">{areaName}</h1>} trail={<WeatherChip weather={weather} />}>
+              head={<h1 className="gm-area">{areaName}</h1>}>
               <ExploreBody
+                name={saved.name}
                 trending={{ ...trendQ, places: trendingPlaces }}
                 sights={sights}
                 news={news}

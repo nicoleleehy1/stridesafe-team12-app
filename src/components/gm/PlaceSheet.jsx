@@ -107,7 +107,6 @@ export function PlaceBody({ place, from, weather, nearby, reviews, onDirections,
       <div className="gm-about-head"><h2 className="gm-h2 tight">About</h2></div>
       <div className="gm-list-card">
         <div className="gm-list-row"><GI n="pin" size={26} /><span>{sub}</span></div>
-        {weather && <div className="gm-list-row"><span className="gm-wi">🌤️</span><span>{weather.temp}°F {weather.aqi != null ? `, air quality ${weather.aqi}` : ''}</span></div>}
       </div>
       <button className="gm-wide left" onClick={onReport}><GI n="addPlace" size={24} />Report something here</button>
     </>

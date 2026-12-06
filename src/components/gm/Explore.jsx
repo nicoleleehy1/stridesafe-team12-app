@@ -3,9 +3,7 @@
 // sights and recent news, all as swipeable galleries like Google Maps.
 import { useState } from 'react';
 import { ago, miles } from '../../lib/gm/explore.js';
-import { aqiBand } from '../../lib/gm/weather.js';
-import { weatherWord } from '../../lib/gm/weather.js';
-import { AskIcon, GI } from './GmIcons.jsx';
+import { GI } from './GmIcons.jsx';
 import { AlertGallery, RideCards } from './Alerts.jsx';
 
 export const ASK_PROMPTS = [
@@ -13,19 +11,18 @@ export const ASK_PROMPTS = [
   'Is it okay to walk to BART right now?',
   'What is open late near me?',
 ];
-const PASTELS = ['#fdeed9', '#fdd9d4', '#dfe0fb', '#c9ecdd'];
+// Two card tones only: sodium yellow and the BART blue.
+const PASTELS = ['#fff0c2', '#e0ecfb'];
 
-export function WeatherChip({ weather }) {
-  if (!weather) return null;
-  const band = aqiBand(weather.aqi);
-  return (
-    <div className="gm-weather" aria-label={`${weather.temp} degrees, ${weatherWord(weather.code)}${weather.aqi != null ? `, air quality ${weather.aqi}` : ''}`}>
-      <span className="gm-weather-ico">{weather.day ? (weather.code <= 2 ? '🌤️' : '☁️') : weather.code <= 2 ? '🌙' : '☁️'}</span>
-      <span className="gm-weather-t"><b>{weather.temp}°</b>
-        {weather.aqi != null && <span><i style={{ background: band.color }} />{weather.aqi} AQI</span>}
-      </span>
-    </div>
-  );
+// A time-of-day hello that asks where they are heading.
+export function greeting(name, d = new Date()) {
+  const h = d.getHours();
+  const n = name ? ` ${String(name).trim().split(/\s+/)[0]}` : '';
+  if (h >= 5 && h < 9) return 'Rise and shine! Where are you heading today?';
+  if (h >= 9 && h < 12) return `Good morning${n}, where are you heading today?`;
+  if (h >= 12 && h < 17) return `Good afternoon${n}, where are you heading today?`;
+  if (h >= 17 && h < 22) return `Good evening${n}, where would you like to go?`;
+  return `Hi${n}, heading out late? Where are you going?`;
 }
 
 export function Photo({ src, className = '', children, style }) {
@@ -82,7 +79,7 @@ function TrendCard({ p, i, onOpen }) {
 }
 
 function SightCard({ p, i, onOpen }) {
-  const bg = ['#fdeeea', '#fbeee6', '#eaf0fb', '#e8f5ee'][i % 4];
+  const bg = PASTELS[i % 2];
   return (
     <article className="gm-sight" style={{ background: bg }}>
       <button className="gm-trend-hit" onClick={() => onOpen(p)} aria-label={p.name}>
@@ -96,7 +93,7 @@ function SightCard({ p, i, onOpen }) {
 }
 
 function NewsCard({ n, i }) {
-  const bg = ['#e9f1f4', '#fdeed9', '#eaeafb', '#e7f3ea'][i % 4];
+  const bg = PASTELS[i % 2];
   return (
     <a className="gm-news" style={{ background: bg }} href={n.link} target="_blank" rel="noopener noreferrer">
       <Photo src={n.image} className="gm-news-img">
@@ -112,8 +109,9 @@ export function Skeleton({ n = 2, h = 360 }) {
   return <div className="gm-hscroll">{Array.from({ length: n }, (_, i) => <div key={i} className="gm-skel" style={{ height: h }} />)}</div>;
 }
 
-export function ExploreBody({ trending, sights, news, usual, alerts = [], placeOf, rides, onAsk, onPlace, onSeeTrending, onAlert, onScooters, onOpenLate, onStartUsual }) {
+export function ExploreBody({ name, trending, sights, news, usual, alerts = [], placeOf, rides, onAsk, onPlace, onSeeTrending, onAlert, onScooters, onOpenLate, onStartUsual }) {
   const [prompt] = useState(() => ASK_PROMPTS[Math.floor(Date.now() / 3600000) % ASK_PROMPTS.length]);
+  const hello = greeting(name);
   const places = trending.places.slice(0, 6);
   const stories = news.items.slice(0, 6);
   // One Trending gallery: places and local news, alternating.
@@ -126,7 +124,7 @@ export function ExploreBody({ trending, sights, news, usual, alerts = [], placeO
   return (
     <>
       <button className="gm-askcard" onClick={() => onAsk(prompt)}>
-        <span className="gm-askcard-title">Make plans with <span className="gm-askword"><AskIcon size={22} color="#e09400" />Ask Maps</span></span>
+        <span className="gm-askcard-title">{hello}</span>
         <span className="gm-askcard-prompt"><span className="gm-reply">↪</span>{prompt}</span>
       </button>
 
@@ -157,9 +155,9 @@ export function ExploreBody({ trending, sights, news, usual, alerts = [], placeO
 
       <h2 className="gm-h2">The night shift cheatsheet</h2>
       <div className="gm-cheats">
-        <button className="gm-cheat" style={{ background: '#c9ecdd' }} onClick={onOpenLate}>
+        <button className="gm-cheat" style={{ background: '#fff0c2' }} onClick={onOpenLate}>
           <span><b>Open late near you</b><small>Places still open after dark</small></span>
-          <i style={{ background: '#1e8e5a' }}><GI n="restaurant" size={26} style={{ color: '#fff' }} /></i>
+          <i style={{ background: '#ffb21a' }}><GI n="restaurant" size={26} style={{ color: '#15120b' }} /></i>
         </button>
       </div>
     </>

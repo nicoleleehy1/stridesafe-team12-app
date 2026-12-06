@@ -2,6 +2,7 @@
 // profile; quick chips (Home, Office, BART, Bus, Scooters...); the layers /
 // locate / directions buttons; and the Explore / You / Contribute tab bar.
 import { AskIcon, GI, PinLogo } from './GmIcons.jsx';
+import { IconGear, IconLocate } from '../Icons.jsx';
 
 export function Avatar({ name, size = 40 }) {
   const initial = (name || '').trim()[0]?.toUpperCase();
@@ -39,14 +40,12 @@ export function GmChips({ chips, active, onPick }) {
   );
 }
 
-export function MapFabs({ onLayers, onLocate, onDirections, located }) {
+export function MapFabs({ onLayers, onLocate, onSettings, located }) {
   return (
     <div className="gm-fabs">
-      <button className="gm-fab tonal" onClick={onLayers} aria-label="Map layers"><GI n="layers" size={26} /></button>
-      <button className="gm-fab white" onClick={onLocate} aria-label="Show my location">
-        <span className={`gm-locdot ${located ? '' : 'off'}`} />
-      </button>
-      {onDirections && <button className="gm-fab primary" onClick={onDirections} aria-label="Directions"><GI n="directions" size={28} /></button>}
+      <button className="gm-fab" onClick={onLayers} aria-label="Map layers"><GI n="layers" size={26} /></button>
+      <button className="gm-fab" onClick={onLocate} aria-label="Recenter map" data-on={located ? '1' : '0'}><IconLocate width={28} height={28} strokeWidth={2.2} /></button>
+      {onSettings && <button className="gm-fab" onClick={onSettings} aria-label="Settings"><IconGear width={26} height={26} strokeWidth={2} /></button>}
     </div>
   );
 }

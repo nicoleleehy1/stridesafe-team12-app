@@ -387,5 +387,44 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .gm-sheet .gm-trend-hit, .gm-sheet .gm-alert button { height: 100%; }
 
 /* Cards are fixed height; buttons center their content vertically by default, so pin everything to the top. */
-.gm-trend-hit, .gm-alert button, .gm-ride button { display: flex !important; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+.gm-trend-hit, .gm-alert button { display: flex !important; flex-direction: column; justify-content: flex-start; align-items: stretch; }
 .gm-trend, .gm-news, .gm-alert, .gm-ride, .gm-sight { align-content: flex-start; }
+
+/* ---------- round 4: bigger section titles, roomier ride cards, one accent pair, round map buttons ---------- */
+.gm-h2, .app .gm-h2 { font-size: 28px; padding: 28px 20px 14px; line-height: 1.15; }
+.gm-askcard-title { font-size: 22px; font-weight: 700; letter-spacing: -.3px; line-height: 1.25; }
+.gm-askcard-prompt { font-size: 16px; }
+
+/* ride cards: logos, more air, readable departures */
+.gm-logo { display: inline-flex; width: 64px; height: 28px; }
+.gm-logo svg { display: block; }
+.gm-ride { gap: 0; }
+.gm-ride small { margin: 16px 0 0; font-size: 14px; }
+.gm-ride h3 { font-size: 20px; margin: 4px 0 0; line-height: 1.2; }
+.gm-ride .gm-sub { font-size: 15px; margin: 6px 0 0; }
+.gm-deps { margin: 18px 0 0; gap: 14px; }
+.gm-deps li { font-size: 16px; gap: 10px; align-items: flex-start; line-height: 1.25; }
+.gm-deps li span { white-space: normal; overflow: visible; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gm-deps li .gm-dot { margin-top: 4px; }
+.gm-deps em { font-size: 15px; font-weight: 600; color: #3c3a35; }
+.gm-line { height: 24px; font-size: 13px; }
+.gm-ride-btns { gap: 10px; margin-top: 18px; }
+.gm-ride-btns .gm-btn-tonal, .gm-ride-btns a.gm-btn-tonal { display: inline-flex !important; flex-direction: row; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px !important; font-size: 15px; line-height: 1; white-space: nowrap; }
+.gm-ride-btns svg { flex: none; display: block; }
+
+/* map buttons: one set of white circles, kept clear of the sheet */
+.gm-fabs { gap: 12px; bottom: calc(var(--sheet-h, 196px) + var(--nav-h) + var(--safe-bottom, 0px) + 18px); transition: opacity .15s, bottom .28s cubic-bezier(.2,.8,.2,1); }
+.gm-fab, .gm-fab.white, .gm-fab.tonal { width: 52px; height: 52px; border-radius: 50%; background: var(--gm-pillbg) !important; color: var(--gm-ink) !important; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.gm-fab svg { color: var(--gm-ink); }
+.gm-fab[data-on='0'] svg { color: var(--gm-ink2); }
+
+/* accents: yellow, plus the blue of the BART card */
+.gm-usual-ico { background: #fff0c2; color: #8a5a00; }
+.gm-routecard-ico { background: #fff0c2; color: #8a5a00; }
+.poi-pin.late .poi-badge { background: #ffb21a; color: #15120b; }
+.poi-badge { background: #ffb21a; color: #15120b; }
+.poi-pin.news .poi-badge { background: #2b6fd6; color: #fff; }
+.gm-open .open, .gm-place-rating .open { color: #8a5a00; }
+.app[data-theme='dark'] .gm-open .open, .app[data-theme='dark'] .gm-place-rating .open { color: #ffb21a; }
+.gm-star, .gm-stars { color: #e09400; }
+.gm-quote b, .gm-trend-badge svg { color: #e09400; }

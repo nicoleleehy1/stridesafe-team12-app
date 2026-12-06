@@ -1,11 +1,11 @@
 // Shared UI: floating map chrome from Figma "Walking safety · Frame 3 style"
-// (search bar / turn card, Main-Alerts-Brief rail, round buttons, the
+// (search bar / turn card, Main-Alerts rail, round buttons, the
 // Map / Report / Profile tab bar) and the building blocks every screen uses:
 // a draggable bottom sheet, buttons, segmented controls and list rows.
 import { useEffect, useRef, useState } from 'react';
 import { fmtDistance } from '../lib/format.js';
 import {
-  IconAlert, IconBack, IconBrief, IconChevron, IconClose, IconGear, IconLocate, IconMain, IconMap, IconMic, IconPin, IconProfile, IconReport, IconTurn,
+  IconAlert, IconBack, IconChevron, IconClose, IconGear, IconLocate, IconMain, IconMap, IconMic, IconPin, IconProfile, IconReport, IconTurn,
 } from './Icons.jsx';
 
 export function SearchPill({ destination, usual = true, onClick }) {
@@ -36,7 +36,6 @@ export function SideRail({ panel, onPanel, alertCount, low }) {
   const items = [
     { id: 'main', label: 'Main', Icon: IconMain },
     { id: 'alerts', label: 'Alerts', Icon: IconAlert, badge: alertCount },
-    { id: 'nearby', label: 'Brief', Icon: IconBrief },
   ];
   return (
     <nav className={`float side-rail ${low ? 'low' : ''}`} aria-label="Map views">

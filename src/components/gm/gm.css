@@ -346,3 +346,34 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .gm-badge-ring.done { border-color: var(--gm-amber); color: var(--gm-amber); }
 .gm-transit .transit-map-btn { color: #8a5a00; }
 .gm-avatar { background: #15120b; color: var(--gm-amber); }
+
+/* alerts + rides gallery cards */
+.gm-alert, .gm-ride { flex: none; width: 214px; border-radius: 24px; padding: 8px 8px 16px; color: #1a1814 !important; }
+.gm-alert.wide { width: 262px; }
+.gm-alert h3, .gm-ride h3 { font-size: 17px; font-weight: 600; margin: 12px 8px 2px; line-height: 1.25; }
+.gm-alert .gm-sub, .gm-ride .gm-sub { margin: 3px 8px 0; color: #5b5b5b; }
+.gm-alert-art { position: relative; height: 128px; border-radius: 18px; background: rgba(255,255,255,.6); display: grid; place-items: center; overflow: hidden; color: #1a1814; }
+.gm-alert-art img { width: 100%; height: 100%; object-fit: cover; }
+.gm-alert-tag { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 12px; background: #fff; font-size: 12px; font-weight: 500; color: #3c3a35; }
+.gm-ride { padding: 16px 14px 16px; width: 246px; display: flex; flex-direction: column; }
+.gm-ride-ico { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.7); display: grid; place-items: center; color: #1a1814; }
+.gm-ride small { margin: 12px 0 0; font-size: 12.5px; color: #5b5b5b; }
+.gm-ride h3 { margin: 2px 0 0; }
+.gm-ride .gm-sub { margin: 3px 0 0; }
+.gm-deps { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gm-deps li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.gm-deps li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-deps em { font-style: normal; color: #5b5b5b; white-space: nowrap; font-variant-numeric: tabular-nums; } .gm-deps em.soon { color: #1a1814; font-weight: 700; }
+.gm-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.gm-line { min-width: 30px; height: 22px; padding: 0 6px; border-radius: 6px; background: #1a1814; color: #fff; font-size: 12px; display: grid; place-items: center; flex: none; }
+.gm-ride-btns { display: flex; gap: 8px; margin-top: 14px; }
+.gm-btn-tonal.small { height: 36px; padding: 0 14px !important; font-size: 14px; text-decoration: none; background: rgba(255,255,255,.75) !important; color: #1a1814 !important; }
+.gm-askcard-art { display: none; }
+.gm-askcard-title { max-width: none; }
+.gm-askcard-prompt { max-width: none; }
+.gm-sheet .gm-hscroll + .gm-wide { margin-top: 14px; }
+.alerts-gallery { margin: 0 -20px 12px; }
+.alerts-gallery .gm-hscroll { padding-top: 6px; }
+.sheet .gm-alert { color: #1a1814; }
+.gm-alert button { border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; width: 100%; display: block; cursor: pointer; }
+.gm-alert h3 { margin: 12px 8px 2px; }

@@ -6,7 +6,6 @@ import {
   PostedSheet, ReportChooser, ReviewSheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
 } from './components/Sheets.jsx';
 import { ProfilePage, SettingsSheet } from './components/ActivityView.jsx';
-import { BriefPage } from './components/BriefPage.jsx';
 import { CompareRoutesSheet, DrawHintBar, DrawRouteSheet, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
 import { Welcome } from './components/Welcome.jsx';
 import { DEMO_COMMUTE } from './data/seed.js';
@@ -456,7 +455,8 @@ export default function App() {
   const trendQ = usePlaces(center, 'trending', here);
   const sightQ = usePlaces(center, 'sights', here);
   const lateQ = usePlaces(chip === 'late' ? center : null, 'late', here);
-  const transitQ = useTransit(here, { enabled: chip === 'bart' || chip === 'bus' });
+  const transitQ = useTransit(here);
+  const scooterQ = useScooters(here);
   const wiki = trendQ.source === 'wikipedia';
   const trendingPlaces = wiki ? trendQ.places.slice(0, 6) : trendQ.places;
   const sights = wiki ? { ...trendQ, places: trendQ.places.slice(6, 14) } : sightQ;
@@ -559,6 +559,10 @@ export default function App() {
     if (pts.length) fitTo([here, ...pts], 480);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chip, transitQ.stops.length]);
+  const latestAlerts = useMemo(
+    () => [...markerReports].sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0)).slice(0, 10),
+    [markerReports],
+  );
   function onPoi(id) {
     const p = [...trendingPlaces, ...lateQ.places].find((x) => x.id === id);
     if (p) { openPlace(p, { remember: false }); return; }
@@ -839,17 +843,6 @@ export default function App() {
       {onMapScreen && !online && <div className="banner">You’re offline, so this is your saved route. New reports will wait until you reconnect.</div>}
       {onMapScreen && walk.gpsError && <div className="banner">Location: {walk.gpsError}</div>}
 
-      {panel === 'nearby' && !finding && (
-        <BriefPage
-          reports={markerReports}
-          recentCalls={recentCalls}
-          destination={commute.end.label}
-          here={currentCoord()}
-          placeOf={placeOf}
-          onSelect={(id) => setSheet({ type: 'confirm', id })}
-          onClose={() => setPanel('main')}
-        />
-      )}
       {youSub === 'activity' && (
         <div className="gm-overlay">
           <button className="gm-back" onClick={() => setYouSub(null)}><GI n="back" size={24} />You</button>
@@ -953,7 +946,11 @@ export default function App() {
                 onPlace={(p) => openPlace(p, { remember: false })}
                 onSeeTrending={openTrending}
                 onSeeAllSights={() => { setExSnap(2); }}
-                onBrief={() => setPanel('nearby')}
+                alerts={latestAlerts}
+                placeOf={placeOf}
+                rides={{ stops: transitQ.stops, scooters: scooterQ.data, status: transitQ.status }}
+                onAlert={(id) => setSheet({ type: 'confirm', id })}
+                onScooters={() => pickChip('scooters')}
                 onOpenLate={() => pickChip('late')}
                 onStartUsual={startWalk}
               />

@@ -6,6 +6,7 @@ import { ago, miles } from '../../lib/gm/explore.js';
 import { aqiBand } from '../../lib/gm/weather.js';
 import { weatherWord } from '../../lib/gm/weather.js';
 import { AskIcon, GI } from './GmIcons.jsx';
+import { AlertGallery, RideCards } from './Alerts.jsx';
 
 export const ASK_PROMPTS = [
   'Plan a safer route for my walk back home from work',
@@ -111,7 +112,7 @@ export function Skeleton({ n = 2, h = 360 }) {
   return <div className="gm-hscroll">{Array.from({ length: n }, (_, i) => <div key={i} className="gm-skel" style={{ height: h }} />)}</div>;
 }
 
-export function ExploreBody({ trending, sights, news, usual, onAsk, onPlace, onSeeTrending, onSeeAllSights, onBrief, onOpenLate, onStartUsual }) {
+export function ExploreBody({ trending, sights, news, usual, alerts = [], placeOf, rides, onAsk, onPlace, onSeeTrending, onSeeAllSights, onAlert, onScooters, onOpenLate, onStartUsual }) {
   const [prompt] = useState(() => ASK_PROMPTS[Math.floor(Date.now() / 3600000) % ASK_PROMPTS.length]);
   const t = trending.places.slice(0, 6);
   const sg = sights.places.slice(0, 8);
@@ -120,9 +121,6 @@ export function ExploreBody({ trending, sights, news, usual, onAsk, onPlace, onS
       <button className="gm-askcard" onClick={() => onAsk(prompt)}>
         <span className="gm-askcard-title">Make plans with <span className="gm-askword"><AskIcon size={22} color="#e09400" />Ask Maps</span></span>
         <span className="gm-askcard-prompt"><span className="gm-reply">↪</span>{prompt}</span>
-        <span className="gm-askcard-art" aria-hidden>
-          <i style={{ background: '#fbd9d3' }}>🔦</i><i style={{ background: '#d6efd3' }}>🚶</i><i style={{ background: '#cfe0fb' }}>🌙</i>
-        </span>
       </button>
 
       {usual && (
@@ -161,15 +159,17 @@ export function ExploreBody({ trending, sights, news, usual, onAsk, onPlace, onS
         </div>
       )}
 
+      <h2 className="gm-h2">Rides near you</h2>
+      <RideCards stops={rides?.stops || []} scooters={rides?.scooters} status={rides?.status} onScooters={onScooters} />
+
+      <h2 className="gm-h2">Latest alerts</h2>
+      {alerts.length === 0 ? <p className="gm-empty">No fresh alerts near your usual walk.</p> : <AlertGallery items={alerts} placeOf={placeOf} onOpen={onAlert} />}
+
       <h2 className="gm-h2">The night shift cheatsheet</h2>
       <div className="gm-cheats">
         <button className="gm-cheat" style={{ background: '#c9ecdd' }} onClick={onOpenLate}>
           <span><b>Open late near you</b><small>Places still open after dark</small></span>
           <i style={{ background: '#1e8e5a' }}><GI n="restaurant" size={26} style={{ color: '#fff' }} /></i>
-        </button>
-        <button className="gm-cheat" style={{ background: '#dfe0fb' }} onClick={onBrief}>
-          <span><b>Tonight’s brief</b><small>Lights, closures and reports on your usual walk</small></span>
-          <i style={{ background: '#5b5fc7' }}><GI n="warn" size={26} style={{ color: '#fff' }} /></i>
         </button>
       </div>
     </>

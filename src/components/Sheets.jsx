@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { categoryInfo, DATA_SOURCES, groupOf, MANUAL_CATEGORIES } from '../data/categories.js';
 import { etaClock, fmtDistance } from '../lib/format.js';
 import { timeAgo, timeUntil } from '../lib/media.js';
+import { AlertGallery } from './gm/Alerts.jsx';
 import { AiLabel, Btn, Row, Segmented, Sheet } from './Chrome.jsx';
 import { GroupIcon, IconCamera, IconDraw, IconEdit, IconExternal, IconList, IconMic, IconChevron } from './Icons.jsx';
 
@@ -375,23 +376,13 @@ export function ConfirmSheet({ report, place, prompt, onStill, onFixed, onSkip }
   );
 }
 
-/* Alerts on the route (rail) */
+/* Alerts on the route (rail): swipeable cards, same style as Explore */
 export function AlertsSheet({ items, placeOf, onSelect, onClose }) {
   return (
     <Sheet title="On your route" subtitle={items.length ? `${items.length} alert${items.length === 1 ? '' : 's'} near your walk` : 'Nothing reported'} onClose={onClose}>
       {items.length > 0 && (
-        <div className="list" style={{ marginBottom: 16 }}>
-          {items.map((r) => (
-            <Row
-              key={r.id}
-              icon={<GroupIcon group={groupOf(r.category)} size={18} />}
-              iconClass={`g-${groupOf(r.category)}`}
-              title={r.title}
-              sub={`${placeOf(r.coord)}, ${timeAgo(r.createdAt)}`}
-              chevron
-              onClick={() => onSelect(r.id)}
-            />
-          ))}
+        <div className="alerts-gallery">
+          <AlertGallery items={items} placeOf={placeOf} onOpen={onSelect} wide />
         </div>
       )}
     </Sheet>

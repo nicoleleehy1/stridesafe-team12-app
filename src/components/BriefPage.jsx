@@ -67,8 +67,14 @@ export function BriefPage({ reports, recentCalls = 0, destination, here, placeOf
   const [folder, setFolder] = useState(null);
   const part = partOfDay(new Date(now));
   const latest = useMemo(
-    () => reports.filter((r) => now - r.createdAt <= LATEST_MS).sort((a, b) => b.createdAt - a.createdAt),
-    [reports, now],
+    () => {
+      const seen = new Set();
+      return reports
+        .filter((r) => now - r.createdAt <= LATEST_MS)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .filter((r) => { const k = `${r.title}|${placeOf(r.coord)}`; if (seen.has(k)) return false; seen.add(k); return true; });
+    },
+    [reports, now, placeOf],
   );
   const earlier = useMemo(
     () => reports.filter((r) => now - r.createdAt > LATEST_MS && now - r.createdAt <= EARLIER_MS).sort((a, b) => b.createdAt - a.createdAt),

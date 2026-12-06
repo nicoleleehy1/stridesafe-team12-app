@@ -428,3 +428,11 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .app[data-theme='dark'] .gm-open .open, .app[data-theme='dark'] .gm-place-rating .open { color: #ffb21a; }
 .gm-star, .gm-stars { color: #e09400; }
 .gm-quote b, .gm-trend-badge svg { color: #e09400; }
+
+/* Rides near you: white cards with a black outline, small logos, bare icons */
+.gm-ride { background: #fff !important; border: 1.5px solid #15120b; }
+.app[data-theme='dark'] .gm-ride { border-color: #f3eee4; }
+.gm-logo { height: 26px; }
+.gm-logo.muni { height: 28px; margin: -2px 0 -2px -2px; }
+.gm-ride-ico { background: none; width: auto; height: auto; justify-content: start; }
+.gm-ride .gm-btn-tonal.small, .gm-ride-btns .gm-btn-tonal { background: #fff0c2 !important; }

@@ -11,9 +11,7 @@ import bartLogo from '../../assets/transit/bart.png';
 import muniLogo from '../../assets/transit/muni.png';
 
 // Two card tones only: sodium yellow and the BART blue.
-const YELLOW = '#fff0c2';
 const BLUE = '#e0ecfb';
-const tone = (i) => (i % 2 ? BLUE : YELLOW);
 
 // Official BART and Muni logos.
 export function BartLogo() {
@@ -27,7 +25,7 @@ export function AlertCard({ r, placeOf, onOpen, wide = false, i = 0 }) {
   const group = groupOf(r.category);
   const where = placeOf?.(r.coord) || 'San Francisco';
   return (
-    <article className={`gm-alert ${wide ? 'wide' : ''}`} style={{ background: tone(i) }}>
+    <article className={`gm-alert ${wide ? 'wide' : ''}`} style={{ background: BLUE }}>
       <button className="gm-trend-hit" onClick={() => onOpen(r.id)} aria-label={`${r.title}, ${where}`}>
         <div className="gm-alert-art">
           {r.photo ? <img src={r.photo} alt="" loading="lazy" /> : <GroupIcon group={group} size={54} strokeWidth={1.4} />}
@@ -75,7 +73,7 @@ export function RideCards({ stops = [], scooters, status, onScooters }) {
   return (
     <div className="gm-hscroll snap" tabIndex={0} aria-label="Rides near you">
       {stops.map((s) => (
-        <article key={`${s.agency}-${s.id}`} className="gm-ride" style={{ background: s.agency === 'BA' ? BLUE : YELLOW }}>
+        <article key={`${s.agency}-${s.id}`} className="gm-ride">
           {s.agency === 'BA' ? <BartLogo /> : <MuniLogo />}
           <small>{s.agency === 'BA' ? 'BART station' : 'Muni stop'}</small>
           <h3>{s.name}</h3>
@@ -83,11 +81,11 @@ export function RideCards({ stops = [], scooters, status, onScooters }) {
           <Departures stop={s} />
         </article>
       ))}
-      {ops.map((o, oi) => {
+      {ops.map((o) => {
         const n = o.nearest[0];
         const kinds = Object.entries(o.kinds || {}).map(([k, c]) => `${c} ${k === 'scooter' ? (c === 1 ? 'scooter' : 'scooters') : (c === 1 ? 'e-bike' : 'e-bikes')}`).join(', ');
         return (
-          <article key={o.id} className="gm-ride" style={{ background: tone(oi) }}>
+          <article key={o.id} className="gm-ride">
             <span className="gm-ride-ico"><IconScooter width={26} height={26} /></span>
             <small>Scooters and e-bikes</small>
             <h3>{o.name}</h3>

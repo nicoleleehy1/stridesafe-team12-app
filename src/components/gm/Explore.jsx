@@ -11,8 +11,8 @@ export const ASK_PROMPTS = [
   'Is it okay to walk to BART right now?',
   'What is open late near me?',
 ];
-// Two card tones only: sodium yellow and the BART blue.
-const PASTELS = ['#fff0c2', '#e0ecfb'];
+// Trending is one sodium-yellow section.
+const YELLOW = '#fff0c2';
 
 // A time-of-day hello that asks where they are heading.
 export function greeting(name, d = new Date()) {
@@ -56,7 +56,7 @@ export function Meta({ p, stars = false }) {
 }
 
 function TrendCard({ p, i, onOpen }) {
-  const bg = PASTELS[i % PASTELS.length];
+  const bg = YELLOW;
   const quote = p.quote?.text || p.about;
   return (
     <article className="gm-trend" style={{ background: bg }}>
@@ -79,7 +79,7 @@ function TrendCard({ p, i, onOpen }) {
 }
 
 function SightCard({ p, i, onOpen }) {
-  const bg = PASTELS[i % 2];
+  const bg = YELLOW;
   return (
     <article className="gm-sight" style={{ background: bg }}>
       <button className="gm-trend-hit" onClick={() => onOpen(p)} aria-label={p.name}>
@@ -93,7 +93,7 @@ function SightCard({ p, i, onOpen }) {
 }
 
 function NewsCard({ n, i }) {
-  const bg = PASTELS[i % 2];
+  const bg = YELLOW;
   return (
     <a className="gm-news" style={{ background: bg }} href={n.link} target="_blank" rel="noopener noreferrer">
       <Photo src={n.image} className="gm-news-img">

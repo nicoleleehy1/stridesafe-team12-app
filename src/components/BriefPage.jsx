@@ -66,6 +66,7 @@ function FolderView({ group, items, placeOf, onSelect, onBack }) {
 
 export function BriefPage({ reports, recentCalls = 0, destination, here, placeOf, onSelect, onClose, now = Date.now() }) {
   const [folder, setFolder] = useState(null);
+  const [pic, setPic] = useState(0);
   const part = partOfDay(new Date(now));
   const latest = useMemo(
     () => {
@@ -93,7 +94,7 @@ export function BriefPage({ reports, recentCalls = 0, destination, here, placeOf
   const open = folder && folders.find((f) => f.g === folder);
   const d = new Date(now);
   const stamp = `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()}  ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
-  const scene = sceneFor(part);
+  const scene = sceneFor(part, pic);
   const [lead, ...rest] = latest;
 
   return (
@@ -110,10 +111,10 @@ export function BriefPage({ reports, recentCalls = 0, destination, here, placeOf
                 </button>
                 <span className="brief-stamp">{stamp}</span>
               </div>
-              <div className="brief-hero" data-part={part}>
-                <BriefScene part={part} />
+              <div className="brief-hero" data-part={part} onClick={() => setPic((n) => n + 1)} role="button" tabIndex={0} aria-label="Show another picture" onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setPic((n) => n + 1); }}>
+                <BriefScene part={part} shift={pic} />
                 <h1 className="brief-title-art"><em>The</em><span>{part[0].toUpperCase() + part.slice(1)} Brief</span></h1>
-                <Sticker className="brief-sticker" onClick={onClose} label="Back to the map">Let’s walk <i aria-hidden>→</i></Sticker>
+                <Sticker className="brief-sticker" onClick={(e) => { e.stopPropagation(); onClose(); }} label="Back to the map">Let’s walk <i aria-hidden>→</i></Sticker>
               </div>
               <div className="brief-caption">
                 <p>{scene.line}</p>

@@ -577,6 +577,6 @@ button.sticker { cursor: pointer; }
 .brief .brief-meta { font-family: var(--font); }
 
 .brief-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(40, 36, 70, .5), rgba(40, 36, 70, 0) 55%); }
-.brief-hero[data-part='evening']::after { background: linear-gradient(180deg, rgba(20, 18, 50, .25), transparent 45%); }
+.brief-hero[data-part='evening']::after { background: linear-gradient(180deg, rgba(20, 18, 50, .38), transparent 55%); }
 .brief-title-art, .brief-sticker { z-index: 1; }
 .brief-title-art { text-shadow: 0 2px 16px rgba(30, 24, 60, .5); }

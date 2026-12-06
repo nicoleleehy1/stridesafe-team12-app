@@ -112,10 +112,17 @@ export function Skeleton({ n = 2, h = 360 }) {
   return <div className="gm-hscroll">{Array.from({ length: n }, (_, i) => <div key={i} className="gm-skel" style={{ height: h }} />)}</div>;
 }
 
-export function ExploreBody({ trending, sights, news, usual, alerts = [], placeOf, rides, onAsk, onPlace, onSeeTrending, onSeeAllSights, onAlert, onScooters, onOpenLate, onStartUsual }) {
+export function ExploreBody({ trending, sights, news, usual, alerts = [], placeOf, rides, onAsk, onPlace, onSeeTrending, onAlert, onScooters, onOpenLate, onStartUsual }) {
   const [prompt] = useState(() => ASK_PROMPTS[Math.floor(Date.now() / 3600000) % ASK_PROMPTS.length]);
-  const t = trending.places.slice(0, 6);
-  const sg = sights.places.slice(0, 8);
+  const places = trending.places.slice(0, 6);
+  const stories = news.items.slice(0, 6);
+  // One Trending gallery: places and local news, alternating.
+  const t = [];
+  for (let i = 0; i < Math.max(places.length, stories.length); i += 1) {
+    if (places[i]) t.push({ kind: 'place', p: places[i], id: places[i].id });
+    if (stories[i]) t.push({ kind: 'news', n: stories[i], id: stories[i].id });
+  }
+  const loading = trending.status === 'loading' && news.status === 'loading' && !t.length;
   return (
     <>
       <button className="gm-askcard" onClick={() => onAsk(prompt)}>
@@ -131,32 +138,15 @@ export function ExploreBody({ trending, sights, news, usual, alerts = [], placeO
         </div>
       )}
 
-      {trending.status === 'loading' && !t.length ? <Skeleton /> : t.length > 0 && (
+      {loading ? <Skeleton /> : t.length > 0 && (
         <>
-          <div className="gm-hscroll snap" tabIndex={0} aria-label="Trending places">
-            {t.map((p, i) => <TrendCard key={p.id} p={p} i={i} onOpen={onPlace} />)}
+          <div className="gm-hscroll snap" tabIndex={0} aria-label="Trending">
+            {t.map((x, i) => (x.kind === 'place'
+              ? <TrendCard key={x.id} p={x.p} i={i} onOpen={onPlace} />
+              : <NewsCard key={x.id} n={x.n} i={i} />))}
           </div>
           <button className="gm-wide" onClick={onSeeTrending}>See all Trending <GI n="chevR" size={22} /></button>
         </>
-      )}
-
-      {sg.length > 0 && (
-        <>
-          <h2 className="gm-h2">Signature sights</h2>
-          <div className="gm-hscroll snap" tabIndex={0} aria-label="Signature sights">
-            {sg.map((p, i) => <SightCard key={p.id} p={p} i={i} onOpen={onPlace} />)}
-          </div>
-          <button className="gm-wide" onClick={onSeeAllSights}>See more <GI n="chevR" size={22} /></button>
-        </>
-      )}
-
-      <h2 className="gm-h2">Recent news</h2>
-      {news.status === 'loading' ? <Skeleton h={320} /> : news.items.length === 0 ? (
-        <p className="gm-empty">News isn’t loading right now. Try again in a minute.</p>
-      ) : (
-        <div className="gm-hscroll snap" tabIndex={0} aria-label="Recent news">
-          {news.items.map((n, i) => <NewsCard key={n.id} n={n} i={i} />)}
-        </div>
       )}
 
       <h2 className="gm-h2">Rides near you</h2>

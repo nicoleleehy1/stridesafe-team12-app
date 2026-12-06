@@ -377,3 +377,11 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .sheet .gm-alert { color: #1a1814; }
 .gm-alert button { border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; width: 100%; display: block; cursor: pointer; }
 .gm-alert h3 { margin: 12px 8px 2px; }
+
+/* Explore: every gallery card is the same size */
+.gm-sheet .gm-trend, .gm-sheet .gm-news, .gm-sheet .gm-alert, .gm-sheet .gm-ride, .gm-sheet .gm-skel { width: 262px; height: 340px; overflow: hidden; box-sizing: border-box; }
+.gm-sheet .gm-trend-img, .gm-sheet .gm-news-img { height: 196px; }
+.gm-sheet .gm-alert-art { height: 196px; }
+.gm-sheet .gm-trend h3, .gm-sheet .gm-news h3, .gm-sheet .gm-alert h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gm-sheet .gm-ride { padding: 18px 16px; }
+.gm-sheet .gm-trend-hit, .gm-sheet .gm-alert button { height: 100%; }

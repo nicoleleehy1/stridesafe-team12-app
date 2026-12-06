@@ -375,7 +375,7 @@ textarea.field { resize: vertical; }
 .option-dist { font: var(--t-sub); color: var(--ink-2); }
 .option-sub { font: var(--t-sub); color: var(--ink-2); }
 .option-why { font: var(--t-cap); font-size: 13px; color: var(--ink); display: flex; gap: 6px; align-items: flex-start; }
-.option-why::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; margin-top: 6px; }
+.option-why::before { content: ''; width: 16px; height: 16px; flex: none; margin-top: 1px; background: var(--ink-2); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .options { display: flex; flex-direction: column; gap: 8px; }
 .legs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0; }
 .leg { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 7px; font: 500 12px/1 var(--font); }
@@ -652,3 +652,11 @@ button:active:not(:disabled):not(.sticker):not(.list-row), .option:active { tran
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* way-to-go pills, and room under the Safest / Fastest / Cheapest bar */
+.segmented.pills { background: none; padding: 0; gap: 8px; border-radius: 0; }
+.segmented.pills button { flex: none; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--fill); font-size: 15px; font-weight: 500; }
+.segmented.pills button.on { background: var(--accent); color: #15120b; font-weight: 600; box-shadow: none; }
+.app[data-theme='dark'] .segmented.pills button.on { background: var(--accent); }
+.other-ways > .segmented { margin-bottom: 14px; }
+.other-ways > .options, .other-ways > [role=status] { margin-top: 0; }

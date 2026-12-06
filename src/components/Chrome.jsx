@@ -177,9 +177,9 @@ export function Btn({ kind = 'primary', className = '', ...props }) {
   return <button className={`btn ${kind} ${className}`} {...props} />;
 }
 
-export function Segmented({ value, options, onChange, label }) {
+export function Segmented({ value, options, onChange, label, pills = false }) {
   return (
-    <div className="segmented" role="tablist" aria-label={label}>
+    <div className={`segmented ${pills ? 'pills' : ''}`} role="tablist" aria-label={label}>
       {options.map((o) => (
         <button key={o.id} role="tab" aria-selected={value === o.id} className={value === o.id ? 'on' : ''} onClick={() => onChange(o.id)}>
           {o.icon}{o.label}

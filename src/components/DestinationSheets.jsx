@@ -169,12 +169,13 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
           <div style={{ marginBottom: 12 }}>
             <Segmented
               label="How to get there"
+              pills
               value={way}
               onChange={setWay}
               options={[
                 { id: 'walk', label: 'Walk', icon: <IconWalk width={16} height={16} /> },
-                { id: 'other', label: 'Transit and scooters', icon: <IconBus width={16} height={16} /> },
-                { id: 'ride', label: 'Lyft and Uber', icon: <IconCar /> },
+                { id: 'other', label: 'Transit', icon: <IconBus width={16} height={16} /> },
+                { id: 'ride', label: 'Lyft or Uber', icon: <IconCar /> },
               ]}
             />
           </div>

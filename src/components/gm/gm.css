@@ -436,3 +436,9 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .gm-logo.muni { height: 28px; margin: -2px 0 -2px -2px; }
 .gm-ride-ico { background: none; width: auto; height: auto; justify-content: start; }
 .gm-ride .gm-btn-tonal.small, .gm-ride-btns .gm-btn-tonal { background: #fff0c2 !important; }
+
+/* Title over subtitle everywhere a bold line is followed by a small line */
+.app span:has(> b + small) { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; text-align: left; }
+.gm-savedrow-main > span:last-child { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; text-align: left; }
+.gm-savedrow-main b { font-size: 17px; font-weight: 500; }
+.gm-savedrow-main small { font-size: 14px; color: var(--gm-ink2); line-height: 1.3; }

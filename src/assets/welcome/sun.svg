@@ -1,0 +1,15 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="107" height="107" viewBox="0 0 107 107" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Sun &#194;&#183; Morning">
+<g id="Sun &#194;&#183; Soft halo" filter="url(#filter1_f_0_4)">
+<circle cx="53.5" cy="53.5" r="49.5" fill="#FFB21A" fill-opacity="0.14"/>
+</g>
+<circle id="Sun &#194;&#183; Amber disc" cx="53.5" cy="53.5" r="36.5" fill="#FFB21A"/>
+</g>
+<defs>
+<filter id="filter1_f_0_4" x="0" y="0" width="107" height="107" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="2" result="effect1_foregroundBlur_0_4"/>
+</filter>
+</defs>
+</svg>

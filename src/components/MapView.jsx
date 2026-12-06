@@ -14,43 +14,58 @@ maplibregl.setWorkerUrl(workerUrl);
 // amber safer route, grey usual route.
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
-const PALETTE = {
+const LIGHT = {
   ground: '#d4d4d4', // between merged/map #cecece and raised
   park: '#c9c9c9',
   water: '#bdbdbd',
   road: '#f0f0f0', // road
   roadCasing: '#c4c4c4',
   building: '#e9e9e9', // raised / white blocks
+  flat: '#e6e6e6',
+  flatEdge: '#bdbdbd',
   label: '#5b5b5b',
+  halo: '#e9e9e9',
+  zone: '#3d3a35',
+  usual: '#9b9b9b',
+};
+// Night map from the Frame 3 dark screen: navy ground, slate blocks.
+const DARK = {
+  ground: '#0a0e13',
+  park: '#0e141b',
+  water: '#06090d',
+  road: '#1a2230',
+  roadCasing: '#0a0e13',
+  building: '#263040',
+  flat: '#161d28',
+  flatEdge: '#263040',
+  label: '#6b7686',
+  halo: '#0a0e13',
+  zone: '#ffb21a',
+  usual: '#4a5566',
+};
+const ROUTE = {
   route: '#ffb21a', // merged/accent: a detour (safer route)
   routeEdge: '#b97c06',
   routeNormal: '#ffedc2', // accent-soft: the normal route, no detour
   routeNormalEdge: '#d9a43a',
   drawPrefer: '#1a1814',
+  drawPreferDark: '#f3eee4',
   drawAvoid: '#d9473b',
-  usual: '#9b9b9b',
-  ink: '#1a1814',
 };
 
 const empty = { type: 'FeatureCollection', features: [] };
 const line = (coords) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} });
 
-function restyle(map) {
+// One-time changes to the base style: hide POIs and flat buildings, add our
+// own 3D and 2D building layers.
+function prepare(map) {
   for (const layer of map.getStyle().layers) {
     const sl = layer['source-layer'];
     try {
-      if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', PALETTE.ground);
-      else if (sl === 'water' && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', PALETTE.water);
-      else if (['park', 'landcover', 'landuse'].includes(sl) && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', PALETTE.park);
-      else if (sl === 'transportation' && layer.type === 'line') {
-        map.setPaintProperty(layer.id, 'line-color', /casing/.test(layer.id) ? PALETTE.roadCasing : PALETTE.road);
-      } else if (sl === 'building') map.setLayoutProperty(layer.id, 'visibility', 'none');
-      else if (layer.type === 'symbol') {
-        if (sl === 'poi' || sl === 'aerodrome_label' || /shield/.test(layer.id)) map.setLayoutProperty(layer.id, 'visibility', 'none');
-        else map.setPaintProperty(layer.id, 'text-color', PALETTE.label);
-      }
+      if (sl === 'building') map.setLayoutProperty(layer.id, 'visibility', 'none');
+      else if (layer.type === 'symbol' && (sl === 'poi' || sl === 'aerodrome_label' || /shield/.test(layer.id))) map.setLayoutProperty(layer.id, 'visibility', 'none');
     } catch {
-      /* some layers use expressions we don't override */
+      /* skip */
     }
   }
   const firstSymbol = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
@@ -62,7 +77,7 @@ function restyle(map) {
       'source-layer': 'building',
       minzoom: 14,
       paint: {
-        'fill-extrusion-color': PALETTE.building,
+        'fill-extrusion-color': LIGHT.building,
         'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 10],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': 0.92,
@@ -80,10 +95,43 @@ function restyle(map) {
       'source-layer': 'building',
       minzoom: 14,
       layout: { visibility: 'none' },
-      paint: { 'fill-color': '#e6e6e6', 'fill-outline-color': '#bdbdbd' },
+      paint: { 'fill-color': LIGHT.flat, 'fill-outline-color': LIGHT.flatEdge },
     },
     firstSymbol,
   );
+}
+
+// Colours for light or dark; safe to call again when the theme changes.
+function paint(map, theme) {
+  const P = theme === 'dark' ? DARK : LIGHT;
+  for (const layer of map.getStyle().layers) {
+    const sl = layer['source-layer'];
+    try {
+      if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', P.ground);
+      else if (sl === 'water' && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', P.water);
+      else if (['park', 'landcover', 'landuse'].includes(sl) && layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', P.park);
+      else if ((sl === 'transportation' || sl === 'aeroway') && layer.type === 'line') {
+        map.setPaintProperty(layer.id, 'line-color', /casing/.test(layer.id) ? P.roadCasing : P.road);
+      } else if ((sl === 'transportation' || sl === 'aeroway') && layer.type === 'fill') {
+        map.setPaintProperty(layer.id, 'fill-color', P.road); // piers and airport aprons
+      } else if (sl === 'waterway' && layer.type === 'line') {
+        map.setPaintProperty(layer.id, 'line-color', P.water);
+      } else if (layer.type === 'symbol' && !layer.id.startsWith('am-')) {
+        map.setPaintProperty(layer.id, 'text-color', P.label);
+        map.setPaintProperty(layer.id, 'text-halo-color', P.halo);
+      }
+    } catch {
+      /* some layers use expressions we don't override */
+    }
+  }
+  map.setPaintProperty('am-buildings-3d', 'fill-extrusion-color', P.building);
+  map.setPaintProperty('am-buildings-flat', 'fill-color', P.flat);
+  map.setPaintProperty('am-buildings-flat', 'fill-outline-color', P.flatEdge);
+  if (map.getLayer('usual-line')) {
+    map.setPaintProperty('usual-line', 'line-color', P.usual);
+    map.setPaintProperty('zones-fill', 'fill-color', P.zone);
+    map.setPaintProperty('drawn-line', 'line-color', ['match', ['get', 'kind'], 'avoid', ROUTE.drawAvoid, theme === 'dark' ? ROUTE.drawPreferDark : ROUTE.drawPrefer]);
+  }
 }
 
 function applyMode(map, mode) {
@@ -96,21 +144,21 @@ function addRouteLayers(map) {
   map.addSource('zones', { type: 'geojson', data: empty });
   map.addSource('usual', { type: 'geojson', data: empty });
   map.addSource('active', { type: 'geojson', data: empty });
-  map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': '#3d3a35', 'fill-opacity': 0.1 } });
+  map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': LIGHT.zone, 'fill-opacity': 0.1 } });
   map.addLayer({
     id: 'usual-line', type: 'line', source: 'usual',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': PALETTE.usual, 'line-width': 5 },
+    paint: { 'line-color': LIGHT.usual, 'line-width': 5 },
   });
   map.addLayer({
     id: 'active-edge', type: 'line', source: 'active',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': PALETTE.routeEdge, 'line-width': 8 },
+    paint: { 'line-color': ROUTE.routeEdge, 'line-width': 8 },
   });
   map.addLayer({
     id: 'active-line', type: 'line', source: 'active',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': PALETTE.route, 'line-width': 6 },
+    paint: { 'line-color': ROUTE.route, 'line-width': 6 },
   });
   // Lines the walker traces in draw mode: dark for "go this way", red for "blocked".
   map.addSource('drawn', { type: 'geojson', data: empty });
@@ -118,7 +166,7 @@ function addRouteLayers(map) {
     id: 'drawn-line', type: 'line', source: 'drawn',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
-      'line-color': ['match', ['get', 'kind'], 'avoid', PALETTE.drawAvoid, PALETTE.drawPrefer],
+      'line-color': ['match', ['get', 'kind'], 'avoid', ROUTE.drawAvoid, ROUTE.drawPrefer],
       'line-width': 5,
       'line-dasharray': [1.5, 1.2],
       // Faded while the line is being matched to streets.
@@ -129,8 +177,8 @@ function addRouteLayers(map) {
 
 function setRouteTone(map, tone) {
   const normal = tone === 'normal';
-  map.setPaintProperty('active-line', 'line-color', normal ? PALETTE.routeNormal : PALETTE.route);
-  map.setPaintProperty('active-edge', 'line-color', normal ? PALETTE.routeNormalEdge : PALETTE.routeEdge);
+  map.setPaintProperty('active-line', 'line-color', normal ? ROUTE.routeNormal : ROUTE.route);
+  map.setPaintProperty('active-edge', 'line-color', normal ? ROUTE.routeNormalEdge : ROUTE.routeEdge);
 }
 
 const strokesData = (strokes) => ({
@@ -157,11 +205,13 @@ function travelBearing(a, b) {
 
 export default function MapView({
   start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, onMapPick, padBottom = 430, mode = '3d',
-  routeTone = 'detour', drawing = null,
+  routeTone = 'detour', drawing = null, theme = 'light',
 }) {
   const pitch = mode === '2d' ? 0 : 55;
   const modeRef = useRef(mode);
   modeRef.current = mode;
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const readyRef = useRef(false);
@@ -187,9 +237,10 @@ export default function MapView({
     mapRef.current = map;
     map.on('click', (e) => onPickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
     map.on('load', () => {
-      restyle(map);
+      prepare(map);
       applyMode(map, modeRef.current);
       addRouteLayers(map);
+      paint(map, themeRef.current);
       readyRef.current = true;
       map.fire('am-ready');
     });
@@ -399,6 +450,13 @@ export default function MapView({
     else map.once('am-ready', fit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recenterKey, follow, mode, activeCoords && activeCoords.length, usualCoords && usualCoords.length, start, end, padBottom]);
+
+  // Light or dark map.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (readyRef.current) paint(map, theme);
+  }, [theme]);
 
   // Switch between the 3D and 2D map.
   useEffect(() => {

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { exposureMin, rankTrips } from '../../api/_lib/trips.js';
 import { useTrips } from '../lib/useTransit.js';
 import { IconBus, IconScooter, IconTrain } from './Icons.jsx';
+import { Segmented } from './Chrome.jsx';
 
 const PRIORITIES = [
   { id: 'safest', label: 'Safest', hint: 'Least time walking or waiting outside' },
@@ -58,26 +59,20 @@ export function OtherWays({ from, to, walk, selected, onSelect }) {
 
   return (
     <div className="other-ways">
-      <div className="seg priority" role="radiogroup" aria-label="What matters most">
-        {PRIORITIES.map((p) => (
-          <button key={p.id} role="radio" aria-checked={priority === p.id} className={`chip ${priority === p.id ? 'on' : ''}`} onClick={() => setPriority(p.id)}>
-            {p.label}
-          </button>
-        ))}
-      </div>
-      <p className="cap">{current.hint}</p>
-      {status === 'loading' && <p className="sub"><span className="spinner" />Checking buses, trains and scooters…</p>}
-      {status === 'error' && <p className="warn">Transit and scooter options aren’t reachable right now ({error}).</p>}
-      <div className="compare-options" role="radiogroup" aria-label="Ways to go">
+      <Segmented label="What matters most" value={priority} onChange={setPriority} options={PRIORITIES} />
+      <p className="cap" style={{ margin: '8px 2px 10px' }}>{current.hint}</p>
+      {status === 'loading' && <p className="sub" style={{ marginBottom: 8 }}><span className="spinner" />Checking buses, trains and scooters…</p>}
+      {status === 'error' && <p className="warn" style={{ marginBottom: 8 }}>Transit and scooter options aren’t reachable right now ({error}).</p>}
+      <div className="options" role="radiogroup" aria-label="Ways to go">
         {ranked.map((t, i) => (
-          <button key={t.id} role="radio" aria-checked={selected === t.id} className={`route-option trip ${selected === t.id ? 'on' : ''}`} onClick={() => onSelect(t)}>
-            <span className="route-main">
-              {t.durationMin} min{t.arriveAt ? `, arrive ${clock(t.arriveAt)}` : ''}
-              {i === 0 && <span className="trip-best">{current.label}</span>}
+          <button key={t.id} role="radio" aria-checked={selected === t.id} className={`option ${selected === t.id ? 'on' : ''}`} onClick={() => onSelect(t)}>
+            <span className="option-main">
+              <span className="option-time">{t.durationMin} min</span>
+              {i === 0 ? <span className="pill-tag">{current.label}</span> : t.arriveAt ? <span className="option-dist">Arrive {clock(t.arriveAt)}</span> : null}
             </span>
-            <span className="route-sub">{tripTitle(t)}</span>
+            <span className="option-sub">{tripTitle(t)}{i === 0 && t.arriveAt ? `, arrive ${clock(t.arriveAt)}` : ''}</span>
             <span className="legs">{t.legs.map((l, j) => <Leg key={j} leg={l} />)}</span>
-            <span className="route-sub">{tripLine(t)}</span>
+            <span className="option-sub">{tripLine(t)}</span>
           </button>
         ))}
       </div>

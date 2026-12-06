@@ -98,3 +98,42 @@ export const IconBus = (p) => (
 export const IconScooter = (p) => (
   <svg {...base} {...p}><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.5 18h7M15 5h2l1.5 10.5M13 5h4" /></svg>
 );
+export const IconBack = (p) => (
+  <svg {...base} {...p}><path d="M15 18 9 12l6-6" /></svg>
+);
+export const IconChevron = (p) => (
+  <svg {...base} {...p}><path d="m9 18 6-6-6-6" /></svg>
+);
+export const IconClock = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+);
+export const IconSearch = (p) => (
+  <svg {...base} {...p}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+);
+export const IconWalk = (p) => (
+  <svg {...base} {...p}><circle cx="13" cy="4.5" r="1.8" /><path d="M10.5 21l2-6-2.5-2.5 1-5 4 3.5 3 1M10 7.5 6.5 10 6 13.5M12.5 15l2.5 6" /></svg>
+);
+export const IconHome = (p) => (
+  <svg {...base} {...p}><path d="M4 11 12 4l8 7v8.5a1 1 0 0 1-1 1h-4.5V15h-5v5.5H5a1 1 0 0 1-1-1z" /></svg>
+);
+export const IconSun = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
+);
+export const IconCube = (p) => (
+  <svg {...base} {...p}><path d="M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" /></svg>
+);
+export const IconList = (p) => (
+  <svg {...base} {...p}><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>
+);
+export const IconSpeaker = (p) => (
+  <svg {...base} {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></svg>
+);
+export const IconTrash = (p) => (
+  <svg {...base} {...p}><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" /></svg>
+);
+export const IconDollar = (p) => (
+  <svg {...base} {...p}><path d="M12 3v18M16 7.5c-.8-1.2-2.2-1.8-4-1.8-2.3 0-3.8 1.1-3.8 2.8 0 4 8 2 8 6.2 0 1.8-1.7 3-4.2 3-1.9 0-3.4-.7-4.2-2" /></svg>
+);
+export const IconWarnCircle = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 8v4.5M12 15.8v.2" /></svg>
+);

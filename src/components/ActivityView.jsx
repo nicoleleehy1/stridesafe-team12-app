@@ -1,16 +1,16 @@
-// 10 · Walk activity (with the AI cost ledger and failure log the course
-// requires) and the full-screen walk settings. The Nearby list became the
-// time-of-day brief (BriefPage.jsx).
+// "You" tab: tonight's walk activity, with the AI cost ledger and failure log
+// the course requires, plus the way into settings. Settings is a full screen
+// in the iOS grouped-list style.
 import { useState } from 'react';
-import iconBack from '../assets/figma/icon-back.svg';
 import { fmtCost } from '../lib/api.js';
 import { timeAgo } from '../lib/media.js';
 import { eventStore, failureStore, ledgerStore, resetAll, settingsStore, totalCost, useStore } from '../lib/store.js';
-import { Btn, Sheet } from './Chrome.jsx';
+import { Btn, PageTop, Row, Segmented } from './Chrome.jsx';
+import { IconGear, IconMic } from './Icons.jsx';
 
 const TONIGHT_MS = 12 * 3600 * 1000;
 
-export function ActivitySheet({ onClose }) {
+export function ProfilePage({ onSettings, onSound, listening }) {
   const [view, setView] = useState('walk');
   const events = useStore(eventStore);
   const ledger = useStore(ledgerStore);
@@ -21,103 +21,139 @@ export function ActivitySheet({ onClose }) {
   const costTonight = totalCost(ledger.filter((e) => Date.now() - e.at < TONIGHT_MS));
 
   return (
-    <Sheet label="Walk activity">
-      <h2>{view === 'walk' ? 'Walk activity' : view === 'calls' ? 'AI calls' : 'Failure log'}</h2>
+    <section className="page" aria-label="You">
+      <div className="page-top" style={{ justifyContent: 'flex-end' }}>
+        <button className="back-btn" onClick={onSettings} aria-label="Settings"><IconGear width={24} height={24} /></button>
+      </div>
+      <h1 className="large-title">Tonight</h1>
+      <p className="page-sub">Your walks, reports and the AI behind them</p>
+
+      <div className="stats">
+        <div className="stat"><b>{posted}</b><span>Reports posted</span></div>
+        <div className="stat"><b>{changes}</b><span>Route changes</span></div>
+        <div className="stat"><b>{fmtCost(costTonight)}</b><span>AI usage</span></div>
+      </div>
+
+      <div style={{ margin: '16px 0 12px' }}>
+        <Segmented
+          label="Activity views"
+          value={view}
+          onChange={setView}
+          options={[{ id: 'walk', label: 'Activity' }, { id: 'calls', label: 'AI calls' }, { id: 'failures', label: 'Failure log' }]}
+        />
+      </div>
+
       {view === 'walk' && (
-        <>
-          <p className="cap">Tonight: {posted} report{posted === 1 ? '' : 's'} posted, {changes} route change{changes === 1 ? '' : 's'}</p>
-          <div className="gap-m" />
-          {tonight.length === 0 ? <p className="sub">Nothing yet tonight.</p> : tonight.slice(0, 12).map((e) => (
-            <div className="event" key={e.id}>
-              <p className="event-title">{e.title}</p>
-              <p className="cap">{e.detail}{e.detail ? ', ' : ''}{timeAgo(e.at)}</p>
-            </div>
-          ))}
-          <div className="gap-m" />
-          <div className="row-between">
-            <p className="cap">AI usage tonight: {fmtCost(costTonight)}</p>
-            <span>
-              <Btn kind="link" className="small" onClick={() => setView('calls')}>AI calls</Btn>
-              <Btn kind="link" className="small" onClick={() => setView('failures')}>Failure log</Btn>
-            </span>
+        tonight.length === 0 ? <p className="page-foot" style={{ marginTop: 12 }}>Nothing yet tonight. Start a walk or post a report and it shows up here.</p> : (
+          <div className="list plain-rows">
+            {tonight.slice(0, 20).map((e) => (
+              <Row key={e.id} title={e.title} sub={[e.detail, timeAgo(e.at)].filter(Boolean).join(', ')} />
+            ))}
           </div>
-        </>
+        )
       )}
       {view === 'calls' && (
         <>
-          <p className="cap">Total on this device: {fmtCost(totalCost(ledger))}</p>
-          <div className="gap-s" />
-          {ledger.length === 0 ? <p className="sub">No model calls yet.</p> : (
-            <table className="ledger">
-              <thead><tr><th>Call</th><th>Model</th><th>Time</th><th>Cost</th></tr></thead>
-              <tbody>
-                {ledger.slice(0, 50).map((e) => (
-                  <tr key={e.id} className={e.ok ? '' : 'fail'}>
-                    <td>{e.op}<div className="cap">{timeAgo(e.at)}</div></td>
-                    <td>{e.model ? e.model.split('/').pop() : e.error}</td>
-                    <td>{e.latencyMs != null ? `${(e.latencyMs / 1000).toFixed(1)}s` : '—'}</td>
-                    <td>{fmtCost(e.cost)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <p className="section-label">Total on this device: {fmtCost(totalCost(ledger))}</p>
+          {ledger.length === 0 ? <p className="page-foot">No model calls yet.</p> : (
+            <div className="list">
+              <table className="ledger">
+                <thead><tr><th>Call</th><th>Model</th><th>Time</th><th>Cost</th></tr></thead>
+                <tbody>
+                  {ledger.slice(0, 50).map((e) => (
+                    <tr key={e.id} className={e.ok ? '' : 'fail'}>
+                      <td>{e.op}<div className="cap">{timeAgo(e.at)}</div></td>
+                      <td>{e.model ? e.model.split('/').pop() : e.error}</td>
+                      <td>{e.latencyMs != null ? `${(e.latencyMs / 1000).toFixed(1)}s` : 'n/a'}</td>
+                      <td>{fmtCost(e.cost)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}
       {view === 'failures' && (
-        failures.length === 0 ? <p className="sub">No failures yet. Timeouts, bad output and rejected text appear here.</p> : failures.slice(0, 40).map((f) => (
-          <div className="failure" key={f.id}>
-            <strong>{f.callType} <span className="muted">{timeAgo(f.at)}</span></strong>
-            <span>What went wrong: {f.whatWasWrong}</span>
-            <span className="muted">How the app handled it: {f.howUiHandled}</span>
-            {f.modelOutput && <code>{f.modelOutput}</code>}
+        failures.length === 0 ? <p className="page-foot" style={{ marginTop: 12 }}>No failures yet. Timeouts, bad output and rejected text appear here.</p> : (
+          <div className="list">
+            {failures.slice(0, 40).map((f) => (
+              <div className="failure" key={f.id}>
+                <strong>{f.callType} <span className="muted">{timeAgo(f.at)}</span></strong>
+                <span>What went wrong: {f.whatWasWrong}</span>
+                <span className="muted">How the app handled it: {f.howUiHandled}</span>
+                {f.modelOutput && <code>{f.modelOutput}</code>}
+              </div>
+            ))}
           </div>
-        ))
+        )
       )}
-      <div className="actions">
-        {view === 'walk' ? <Btn onClick={onClose}>Back to map</Btn> : <Btn kind="secondary" onClick={() => setView('walk')}>Back to activity</Btn>}
+
+      <p className="section-label">Shortcuts</p>
+      <div className="list">
+        <Row icon={<IconMic width={18} height={18} />} title="Sound detection" trail={listening ? 'On' : 'Off'} chevron onClick={onSound} />
+        <Row icon={<IconGear width={18} height={18} />} title="Settings" chevron onClick={onSettings} />
       </div>
-    </Sheet>
+    </section>
   );
 }
 
-export function SettingsSheet({ onClose }) {
+export function SettingsSheet({ onClose, onSound, listening }) {
   const s = useStore(settingsStore);
   const set = (k, v) => settingsStore.set((st) => ({ ...st, [k]: v }));
+  const toggle = (k, checked, label) => <input className="toggle" type="checkbox" checked={checked} onChange={(e) => set(k, e.target.checked)} aria-label={label} />;
   return (
-    <section className="screen" role="dialog" aria-label="Walk settings">
-      <header className="screen-head">
-        <button className="dest-icon" onClick={onClose} aria-label="Back"><img src={iconBack} width={22} height={22} alt="" /></button>
-        <h1>Walk settings</h1>
-      </header>
-      <div className="setting-row">
-        <span className="body">Spoken alerts<br /><span className="cap">Heads-ups are read aloud so your eyes stay on the street.</span></span>
-        <input className="toggle" type="checkbox" checked={s.voice} onChange={(e) => set('voice', e.target.checked)} />
+    <section className="page over settings" role="dialog" aria-label="Settings">
+      <PageTop title="Settings" onBack={onClose} />
+
+      <p className="section-label">Walking</p>
+      <div className="list">
+        <Row title="Spoken alerts" sub="Heads-ups are read aloud so your eyes stay on the street" trail={toggle('voice', s.voice, 'Spoken alerts')} />
+        <Row title="Sound detection" sub="Flags loud sounds while you walk" trail={listening ? 'On' : 'Off'} chevron onClick={onSound} />
+        <div className="list-row" style={{ display: 'block' }}>
+          <div className="row-between"><span className="row-title">Longest detour</span><span className="row-sub">+{s.maxDetourPct}%</span></div>
+          <input className="range" type="range" min="10" max="100" step="5" style={{ '--fill-pct': `${((s.maxDetourPct - 10) / 90) * 100}%` }} value={s.maxDetourPct} onChange={(e) => set('maxDetourPct', Number(e.target.value))} aria-label="Longest detour" />
+        </div>
       </div>
-      <div className="setting-row">
-        <span className="body">Demo walk<br /><span className="cap">Move along the route at 10× instead of using GPS.</span></span>
-        <input className="toggle" type="checkbox" checked={s.demoWalk} onChange={(e) => set('demoWalk', e.target.checked)} />
+
+      <p className="section-label">Map</p>
+      <div className="list">
+        <Row
+          title="Appearance"
+          sub={(s.theme || 'auto') === 'auto' ? 'Dark after sunset, light by day' : null}
+          trail={(
+            <span className="segmented" style={{ width: 150 }}>
+              {['auto', 'light', 'dark'].map((m) => (
+                <button key={m} className={(s.theme || 'auto') === m ? 'on' : ''} onClick={() => set('theme', m)} aria-pressed={(s.theme || 'auto') === m}>{m[0].toUpperCase() + m.slice(1)}</button>
+              ))}
+            </span>
+          )}
+        />
+        <Row
+          title="Map view"
+          trail={(
+            <span className="segmented" style={{ width: 96 }}>
+              {['2d', '3d'].map((m) => (
+                <button key={m} className={(s.mapMode || '3d') === m ? 'on' : ''} onClick={() => set('mapMode', m)} aria-pressed={(s.mapMode || '3d') === m}>{m.toUpperCase()}</button>
+              ))}
+            </span>
+          )}
+        />
+        <Row title="Live city data" sub="SFPD dispatched calls and open 311 street cases from DataSF" trail={toggle('cityData', s.cityData !== false, 'Live city data')} />
       </div>
-      <div className="setting-row">
-        <span className="body">Live city data<br /><span className="cap">Recent SFPD dispatched calls and open 311 street cases from DataSF count as reports.</span></span>
-        <input className="toggle" type="checkbox" checked={s.cityData !== false} onChange={(e) => set('cityData', e.target.checked)} />
+
+      <p className="section-label">Demo</p>
+      <div className="list">
+        <Row title="Demo walk" sub="Move along the route at 10x instead of using GPS" trail={toggle('demoWalk', s.demoWalk, 'Demo walk')} />
+        <Row title="Usual commute" sub="Office near Van Ness to Powell St BART. Search on the map to walk somewhere else." />
+        <Row
+          title={<span style={{ color: 'var(--danger)' }}>Reset demo data</span>}
+          sub="Reports, activity, AI cost ledger and failure log on this device"
+          onClick={() => { if (window.confirm('Reset demo reports, activity, AI cost ledger and failure log on this device?')) resetAll(); }}
+        />
       </div>
-      <div className="setting-row">
-        <span className="body">Map view<br /><span className="cap">3D blocks or a flat 2D map (easier to read at a glance).</span></span>
-        <span className="seg" style={{ width: 120 }}>
-          {['2d', '3d'].map((m) => (
-            <button key={m} className={`chip sm ${(s.mapMode || '3d') === m ? 'on' : ''}`} onClick={() => set('mapMode', m)}>{m.toUpperCase()}</button>
-          ))}
-        </span>
-      </div>
-      <div className="setting-row" style={{ display: 'block' }}>
-        <span className="body">Longest detour I’ll take: +{s.maxDetourPct}%</span>
-        <input className="range" type="range" min="10" max="100" step="5" value={s.maxDetourPct} onChange={(e) => set('maxDetourPct', Number(e.target.value))} />
-      </div>
-      <p className="cap" style={{ marginTop: 12 }}>The usual commute is a demo route (office near Van Ness → Powell St BART). Tap the search bar on the map to walk somewhere else.</p>
-      <div className="actions">
-        <Btn kind="secondary" onClick={() => { if (window.confirm('Reset demo reports, activity, AI cost ledger and failure log on this device?')) resetAll(); }}>Reset demo data</Btn>
-      </div>
+      <div style={{ height: 24 }} />
+      <Btn kind="secondary" className="block" onClick={onClose}>Done</Btn>
     </section>
   );
 }

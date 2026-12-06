@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './components/MapView.jsx';
 import { BottomNav, RoundButtons, SearchPill, SideRail, TurnCard } from './components/Chrome.jsx';
 import {
-  AnalyzingSheet, ArrivedSheet, ConfirmSheet, DetourSheet, ListenPermissionSheet, ListeningSheet, MicOffSheet, NoticeSheet,
+  AlertsSheet, AnalyzingSheet, ArrivedSheet, ConfirmSheet, DetourSheet, ListenPermissionSheet, ListeningSheet, MicOffSheet, NoticeSheet,
   PostedSheet, ReportChooser, ReviewSheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
 } from './components/Sheets.jsx';
-import { ActivitySheet, SettingsSheet } from './components/ActivityView.jsx';
+import { ProfilePage, SettingsSheet } from './components/ActivityView.jsx';
 import { BriefPage } from './components/BriefPage.jsx';
-import { CompareRoutesSheet, DestinationQuery, DrawHintBar, DrawRouteSheet, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
+import { CompareRoutesSheet, DrawHintBar, DrawRouteSheet, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
+import { Welcome } from './components/Welcome.jsx';
 import { DEMO_COMMUTE } from './data/seed.js';
-import { categoryInfo, groupOf } from './data/categories.js';
-import { GroupIcon } from './components/Icons.jsx';
+import { categoryInfo } from './data/categories.js';
 import { callApi } from './lib/api.js';
 import { NEAR_ROUTE_M, ON_ROUTE_M } from './lib/hazards.js';
 import { distanceToLine, haversine } from './lib/geo.js';
@@ -67,6 +67,8 @@ export default function App() {
     [reports, dark],
   );
   const route = useAdaptiveRoute(commute, scoringReports);
+  // Appearance follows the sun unless the walker picked one in Settings.
+  const theme = settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : dark ? 'dark' : 'light';
 
   /* ---------- Figma 11 / 12: find a destination, compare routes ---------- */
   // find = null | { step: 'search' | 'pick' | 'compare' | 'draw', query, start, place, selected,
@@ -99,10 +101,17 @@ export default function App() {
   const [recenterKey, setRecenterKey] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [arrived, setArrived] = useState(false);
-  // The home sheet (usual walk or a detour offer) can be tucked away by tapping the
-  // dimmed map to see the whole map; the Map tab brings it back.
+  // The docked card (usual walk, walking, detour offer) can be shrunk to its header by
+  // dragging it down; the Map tab opens it again.
   const [tucked, setTucked] = useState(false);
   useEffect(() => setTucked(false), [commute, walk.active]);
+  // The San Francisco welcome screen opens each new session.
+  const [welcome, setWelcome] = useState(() => {
+    try { return !sessionStorage.getItem('am_welcomed'); } catch { return false; }
+  });
+  useEffect(() => {
+    if (!welcome) try { sessionStorage.setItem('am_welcomed', '1'); } catch { /* private mode */ }
+  }, [welcome]);
   const promptedRef = useRef(new Set());
   const photoInput = useRef(null);
   const photoJob = useRef(0);
@@ -166,10 +175,12 @@ export default function App() {
     else if (settings.listenPref === 'on' && !listening) audio.start();
     else setSheet(null);
   }
-  function openFind() {
+  function openFind(query = '') {
     setSheet(null);
     setPanel('main');
-    setFind({ step: 'search', query: '', start: DEMO_COMMUTE.start, place: null, selected: null });
+    setTab('map');
+    setWelcome(false);
+    setFind({ step: 'search', query, start: DEMO_COMMUTE.start, place: null, selected: null });
     if (!settings.demoWalk && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (p) => {
@@ -380,6 +391,7 @@ export default function App() {
 
   function onRail(p) {
     setPanel(p);
+    setTab('map');
     setSheet(p === 'alerts' ? { type: 'alerts' } : null);
   }
   function onTab(t) {
@@ -390,27 +402,33 @@ export default function App() {
       setTucked(false);
     }
     if (t === 'report') setSheet({ type: 'chooser' });
-    if (t === 'profile') setSheet({ type: 'activity' });
+    if (t === 'profile') setSheet(null);
   }
   function closeSheet() {
     setSheet(null);
-    setTab('map');
+    if (tab === 'report') setTab('map');
     if (panel === 'alerts') setPanel('main');
   }
+  const openSound = () => setSheet(listening ? { type: 'listening' } : settings.listenPref === null ? { type: 'permission' } : { type: 'listening' });
 
-  /* ---------- which sheet ---------- */
+  /* ---------- which sheet ----------
+     layer "modal": dims the map and takes the tab bar's place.
+     layer "dock":  a card floating above the tab bar (home, walking, detour).
+     layer "panel": full width, map stays live (compare routes, draw). */
   let content = null;
-  let dim = true;
+  let layer = 'modal';
   let screen = null;
   // What tapping the dimmed map does: closes the sheet the way its own Cancel/Close would.
   let dismiss = closeSheet;
   const s = sheet;
+  const dockProps = { collapsed: tucked, onCollapsedChange: setTucked };
   if (find?.step === 'search') {
-    dismiss = () => setFind(null);
-    content = (
+    screen = (
       <FindDestinationSheet
         query={find.query}
+        onQuery={(q) => setFind((f) => ({ ...f, query: q }))}
         near={find.start.coord}
+        from={find.start.label}
         usual={commute.id === DEMO_COMMUTE.id ? null : { id: 'usual', name: DEMO_COMMUTE.end.label, where: 'Usual walk', coord: DEMO_COMMUTE.end.coord }}
         onPick={pickPlace}
         onChooseOnMap={() => setFind((f) => ({ ...f, step: 'pick' }))}
@@ -420,7 +438,7 @@ export default function App() {
   } else if (find?.step === 'pick') {
     content = null;
   } else if (find?.step === 'compare') {
-    dismiss = () => setFind(null);
+    layer = 'panel';
     content = (
       <CompareRoutesSheet
         place={find.place}
@@ -435,7 +453,7 @@ export default function App() {
       />
     );
   } else if (find?.step === 'draw') {
-    dim = false; // the map is the canvas
+    layer = 'panel'; // the map is the canvas
     content = (
       <DrawRouteSheet
         kind={find.kind}
@@ -486,7 +504,7 @@ export default function App() {
         photo={s.photo}
         initial={s.draft.aiGenerated && s.draft.category !== 'other' ? s.draft.category : null}
         onContinue={(category) => setSheet({ type: 'review', draft: { ...s.draft, category, title: categoryInfo(category).label, aiEdited: s.draft.aiGenerated } })}
-        onCancel={() => { if (s.draft.source === 'audio') logEvent('Sound check dismissed', 'Nothing posted'); closeSheet(); }}
+        onCancel={dismiss}
       />
     );
   } else if (s?.type === 'sound') {
@@ -517,44 +535,31 @@ export default function App() {
       />
     );
   } else if (s?.type === 'alerts') {
-    content = (
-      <section className="sheet" role="dialog" aria-label="Alerts on your route">
-        <div className="handle" />
-        <button className="sheet-close" onClick={closeSheet} aria-label="Close">×</button>
-        <h2>On your route</h2>
-        {onRoute.length === 0 ? <p className="sub">Nothing reported on your route right now.</p> : onRoute.map((r) => (
-          <button key={r.id} className="alert-card" onClick={() => setSheet({ type: 'confirm', id: r.id })}>
-            <span className="alert-tile"><GroupIcon group={groupOf(r.category)} size={18} /></span>
-            <span><div className="alert-title">{r.title}</div><div className="alert-street">{placeOf(r.coord)}</div></span>
-          </button>
-        ))}
-      </section>
-    );
-  } else if (s?.type === 'activity') {
-    content = <ActivitySheet onClose={closeSheet} />;
+    content = <AlertsSheet items={onRoute} placeOf={placeOf} onSelect={(id) => setSheet({ type: 'confirm', id })} onClose={closeSheet} />;
   } else if (s?.type === 'settings') {
-    screen = <SettingsSheet onClose={closeSheet} />; // a full screen, not a sheet
-  } else if (showingOffer && !tucked && panel !== 'nearby') {
-    // Before a walk, tapping the map tucks the offer away (the Map tab brings it
-    // back). Mid-walk a detour needs an answer, so the map tap does nothing.
-    dismiss = walk.active ? null : () => setTucked(true);
-    content = <DetourSheet route={route} placeOf={placeOf} onAccept={acceptDetour} onDecline={route.decline} />;
+    screen = <SettingsSheet onClose={closeSheet} onSound={openSound} listening={listening} />; // a full screen, not a sheet
+  } else if (tab === 'profile' || panel === 'nearby') {
+    content = null; // full pages below
+  } else if (showingOffer) {
+    // Mid-walk a detour needs an answer, so it can't be shrunk.
+    layer = 'dock';
+    content = <DetourSheet route={route} placeOf={placeOf} onAccept={acceptDetour} onDecline={route.decline} collapsible={!walk.active} {...dockProps} />;
   } else if (arrived) {
-    dismiss = () => setArrived(false);
-    content = <ArrivedSheet commute={commute} onDone={() => { setArrived(false); }} onActivity={() => setSheet({ type: 'activity' })} />;
-  } else if (walk.active && panel !== 'nearby') {
-    dim = false;
-    content = <WalkingCard walk={walk} route={route} commute={commute} onReport={() => setSheet({ type: 'chooser' })} onEnd={() => endWalk()} />;
-  } else if (panel === 'nearby' || tucked) {
-    content = null;
+    layer = 'dock';
+    content = <ArrivedSheet commute={commute} onDone={() => { setArrived(false); }} onActivity={() => { setArrived(false); setTab('profile'); }} />;
+  } else if (walk.active) {
+    layer = 'dock';
+    content = <WalkingCard walk={walk} route={route} commute={commute} onReport={() => setSheet({ type: 'chooser' })} onEnd={() => endWalk()} {...dockProps} />;
   } else {
-    dismiss = () => setTucked(true);
-    content = <UsualWalkSheet commute={commute} usual={commute.id === DEMO_COMMUTE.id} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} onDraw={drawFromCommute} />;
+    layer = 'dock';
+    content = <UsualWalkSheet commute={commute} usual={commute.id === DEMO_COMMUTE.id} route={route.active} status={route.status} onStart={startWalk} onEdit={() => setSheet({ type: 'settings' })} onDraw={drawFromCommute} {...dockProps} />;
   }
 
   const finding = Boolean(find);
-  // A sheet from the bottom takes the nav bar's place; the bar comes back when it closes.
-  const showNav = !screen && (panel === 'nearby' || (!finding && !walk.active && !content));
+  const modal = content && layer === 'modal';
+  // A modal sheet takes the tab bar's place; the bar comes back when it closes.
+  const showNav = !screen && !finding && !modal;
+  const onMapScreen = !finding && tab !== 'profile' && panel !== 'nearby';
   const others = compare.options.filter((o) => o.id !== find?.selected);
   const mapStart = comparing ? find.start : commute.start;
   const mapEnd = comparing ? { label: find.place.name, coord: find.place.coord } : commute.end;
@@ -570,10 +575,9 @@ export default function App() {
     const since = Date.now() - 12 * 3600 * 1000;
     return official.signals.filter((x) => x.kind === 'dispatch' && x.at >= since && distanceToLine(x.coord, line) <= 300).length;
   }, [official.signals, route.active, route.usual]);
-  const rail = <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />;
 
   return (
-    <div className="app">
+    <div className="app" data-theme={theme}>
       <MapView
         start={mapStart}
         end={mapEnd}
@@ -588,7 +592,7 @@ export default function App() {
           strokes: find.strokes,
           onStroke: addStroke,
         } : null}
-        padBottom={find?.step === 'compare' ? 540 : drawingStep ? 330 : 430}
+        padBottom={find?.step === 'compare' ? 470 : drawingStep ? 300 : walk.active ? 230 : 360}
         reports={markerReports}
         labelIds={avoidedIds}
         user={walk.pos}
@@ -597,8 +601,9 @@ export default function App() {
         recenterKey={recenterKey}
         follow={walk.active}
         mode={settings.mapMode || '3d'}
+        theme={theme}
       />
-      {content && dim && (
+      {modal && (
         <div
           className={`map-dim ${dismiss ? 'tappable' : ''}`}
           onClick={dismiss || undefined}
@@ -606,43 +611,48 @@ export default function App() {
         />
       )}
 
-      {find?.step === 'search' && (
-        <DestinationQuery value={find.query} onChange={(q) => setFind((f) => ({ ...f, query: q }))} onBack={() => setFind(null)} />
-      )}
       {drawingStep && <DrawHintBar kind={find.kind} onCancel={() => setFind(null)} />}
       {find?.step === 'pick' && <PickOnMapBar onCancel={() => setFind((f) => ({ ...f, step: 'search' }))} />}
-      {!finding && (walk.active ? <TurnCard maneuver={maneuver} /> : panel !== 'nearby' && <SearchPill destination={commute.end.label} usual={commute.id === DEMO_COMMUTE.id} onClick={openFind} />)}
-      {!finding && panel !== 'nearby' && rail}
-      {!finding && panel !== 'nearby' && (
+      {onMapScreen && (walk.active ? <TurnCard maneuver={maneuver} /> : <SearchPill destination={commute.end.label} usual={commute.id === DEMO_COMMUTE.id} onClick={() => openFind()} />)}
+      {onMapScreen && <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />}
+      {onMapScreen && (
         <RoundButtons
-          high={false}
+          low={walk.active}
           listening={listening}
           onSettings={() => setSheet({ type: 'settings' })}
-          onListen={() => setSheet(listening ? { type: 'listening' } : settings.listenPref === null ? { type: 'permission' } : { type: 'listening' })}
+          onListen={openSound}
           onRecenter={() => setRecenterKey((k) => k + 1)}
-          mode={settings.mapMode || '3d'}
-          onToggleMode={() => settingsStore.set((x) => ({ ...x, mapMode: x.mapMode === '2d' ? '3d' : '2d' }))}
         />
       )}
-      {!online && <div className="banner">You’re offline, so this is your saved route. New reports will wait until you reconnect.</div>}
-      {walk.gpsError && <div className="banner">Location: {walk.gpsError}</div>}
+      {onMapScreen && !online && <div className="banner">You’re offline, so this is your saved route. New reports will wait until you reconnect.</div>}
+      {onMapScreen && walk.gpsError && <div className="banner">Location: {walk.gpsError}</div>}
 
-      {panel === 'nearby' && (
+      {panel === 'nearby' && !finding && (
         <BriefPage
           reports={markerReports}
           recentCalls={recentCalls}
           destination={commute.end.label}
           here={currentCoord()}
           placeOf={placeOf}
-          onSelect={(id) => { setPanel('main'); setSheet({ type: 'confirm', id }); }}
+          onSelect={(id) => setSheet({ type: 'confirm', id })}
           onClose={() => setPanel('main')}
         />
       )}
+      {tab === 'profile' && !finding && panel !== 'nearby' && (
+        <ProfilePage onSettings={() => setSheet({ type: 'settings' })} onSound={openSound} listening={listening} />
+      )}
 
-      <div className={`sheet-layer ${find?.step === 'search' ? 'find-layer' : ''}`}>{content}</div>
+      <div className={`sheet-layer ${layer} ${showNav ? '' : 'no-nav'}`} key={layer}>{content}</div>
       {screen}
       {toast && <div className="toast" role="status">{toast}</div>}
-      {showNav && <BottomNav tab={tab} onTab={onTab} />}
+      {showNav && <BottomNav tab={panel === 'nearby' ? null : tab} onTab={onTab} />}
+      {welcome && !walk.active && (
+        <Welcome
+          dark={theme === 'dark'}
+          onFind={(q) => openFind(q)}
+          onSkip={() => setWelcome(false)}
+        />
+      )}
 
       <input
         ref={photoInput}

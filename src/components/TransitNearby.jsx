@@ -51,6 +51,11 @@ function Scooters({ coord }) {
 export function TransitNearby({ coord }) {
   const { status, stops, error } = useTransit(coord);
   if (status === 'idle') return null;
+  // One block per system, like the scooters block: all BART stations together, all Muni stops together.
+  const groups = [
+    { id: 'bart', title: 'BART', noun: 'station', stops: stops.filter((s) => s.agency === 'BA') },
+    { id: 'muni', title: 'Muni', noun: 'stop', stops: stops.filter((s) => s.agency !== 'BA') },
+  ].filter((g) => g.stops.length);
   return (
     <section aria-label="Rides near you">
       <h2 className="brief-section">Rides near you <span>live from 511</span></h2>
@@ -58,30 +63,34 @@ export function TransitNearby({ coord }) {
       {status === 'error' && !stops.length && <p className="brief-empty">Live times aren’t available right now ({error}).</p>}
       {status !== 'loading' && !stops.length && status !== 'error' && <p className="brief-empty">No BART or Muni stops within a short walk.</p>}
       <div className="transit-list">
-        {stops.map((s) => (
-          <article key={`${s.agency}-${s.id}`} className="transit-stop">
+        {groups.map((g) => (
+          <article key={g.id} className="transit-stop">
             <header>
-              <span className={`transit-icon ${s.agency === 'BA' ? 'bart' : 'muni'}`}>
-                {s.agency === 'BA' ? <IconTrain width={18} height={18} /> : <IconBus width={18} height={18} />}
+              <span className={`transit-icon ${g.id}`}>
+                {g.id === 'bart' ? <IconTrain width={18} height={18} /> : <IconBus width={18} height={18} />}
               </span>
               <span className="transit-name">
-                <strong>{s.name}</strong>
-                <span>{s.label}, {fmtDistance(s.distanceM)} away</span>
+                <strong>{g.title}</strong>
+                <span>{g.stops.length} {g.noun}{g.stops.length === 1 ? '' : 's'} nearby</span>
               </span>
             </header>
-            {s.lines.length ? (
-              <ul>
-                {s.lines.map((l) => (
-                  <li key={`${l.line}-${l.toward}`}>
+            <ul>
+              {g.stops.flatMap((s) => [
+                <li key={`${s.agency}-${s.id}`} className="transit-stop-head">
+                  <span className="transit-toward">{s.name}</span>
+                  <span className="transit-mins">{fmtDistance(s.distanceM)} away</span>
+                </li>,
+                ...(s.lines.length ? s.lines.map((l) => (
+                  <li key={`${s.id}-${l.line}-${l.toward}`}>
                     <LineBadge stop={s} line={l} />
                     <span className="transit-toward">{l.toward}</span>
                     <span className={`transit-mins ${l.minutes[0] <= 2 ? 'soon' : ''}`}>{minutesLabel(l.minutes)}</span>
                   </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="transit-none">{s.error ? 'Live times unavailable' : 'No departures in the next 90 minutes'}</p>
-            )}
+                )) : [
+                  <li key={`${s.id}-none`} className="transit-none-row">{s.error ? 'Live times unavailable' : 'No departures in the next 90 minutes'}</li>,
+                ]),
+              ])}
+            </ul>
           </article>
         ))}
         <Scooters coord={coord} />

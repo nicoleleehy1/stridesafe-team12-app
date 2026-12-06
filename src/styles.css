@@ -550,3 +550,9 @@ textarea.field { resize: vertical; }
 .brief .brief-story:not(.lead) { gap: 12px; }
 .brief .brief-folder-icon, .brief .brief-thumb:not(img), .brief .brief-dot, .brief .transit-icon { width: auto; height: auto; justify-items: start; }
 .brief .brief-folder-head .brief-folder-icon { width: auto; height: auto; }
+.brief .transit-stop-head { padding: 10px 0 6px; font-weight: 500; }
+.brief .transit-stop-head .transit-toward { font-weight: 500; }
+.brief .transit-stop-head .transit-mins { font-size: 12px; }
+.brief .transit-stop ul li.transit-stop-head:not(:first-child) { border-top: 1px solid var(--hair); margin-top: 4px; padding-top: 12px; }
+.brief .transit-none-row { font-size: 13px; color: var(--soft-ink); padding: 2px 0 8px; border-top: none; }
+.brief .transit-stop ul li.transit-stop-head:first-child { border-top: 1px solid var(--hair); }

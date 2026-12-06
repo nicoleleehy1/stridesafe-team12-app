@@ -30,6 +30,7 @@ import { useAdaptiveRoute } from './lib/useAdaptiveRoute.js';
 import { makeVoiceConfirm, useAudioReporting } from './lib/useAudioReporting.js';
 import { useWalk } from './lib/useWalk.js';
 import { pushReport, pushVote, startSharing, undoShared } from './lib/sharedReports.js';
+import { DeviceChrome } from './components/DeviceChrome.jsx';
 
 const CONFIRM_PROMPT_M = 45;
 
@@ -577,6 +578,7 @@ export default function App() {
   }, [official.signals, route.active, route.usual]);
 
   return (
+    <div className="device">
     <div className="app" data-theme={theme}>
       <MapView
         start={mapStart}
@@ -665,6 +667,8 @@ export default function App() {
           e.target.value = '';
         }}
       />
+      <DeviceChrome />
+    </div>
     </div>
   );
 }

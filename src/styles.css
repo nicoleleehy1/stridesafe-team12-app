@@ -90,8 +90,30 @@ h1, h2, h3, p { margin: 0; }
   position: relative; height: 100dvh; width: 100%; max-width: 440px; margin: 0 auto; overflow: hidden;
   background: var(--map-bg); color: var(--ink); font: var(--t-body);
 }
-@media (min-width: 600px) {
-  .app { width: 413px; height: min(100dvh - 32px, 872px); margin-top: 16px; border-radius: 54px; border: 10px solid #0b0b0b; box-shadow: 0 24px 60px rgba(0,0,0,.28); }
+/* On a real phone the wrapper disappears and the app fills the screen. */
+.device { display: contents; }
+.device-chrome { display: none; }
+
+/* In a desktop browser: a current iPhone (393 × 852 screen, Dynamic Island). */
+@media (min-width: 600px) and (hover: hover) and (pointer: fine) {
+  html, body, #root { background: radial-gradient(120% 90% at 50% 0%, #ececec, #cfcfd2); }
+  .device { display: block; position: relative; width: fit-content; margin: 16px auto; }
+  .device::before, .device::after { content: ''; position: absolute; background: #2a2a2d; border-radius: 3px; }
+  /* side buttons: action + volume on the left, power on the right */
+  .device::before { left: -7px; top: 118px; width: 5px; height: 30px; box-shadow: 0 54px 0 0 #2a2a2d, 0 108px 0 0 #2a2a2d; }
+  .device::after { right: -7px; top: 190px; width: 5px; height: 86px; }
+  .app {
+    --safe-top: 54px; --safe-bottom: 22px;
+    width: 417px; height: min(100dvh - 32px, 876px); margin: 0; border-radius: 67px; border: 12px solid #050506;
+    box-shadow: 0 0 0 2px #46464a, 0 0 0 4px #18181a, 0 40px 80px rgba(0, 0, 0, .32), 0 12px 24px rgba(0, 0, 0, .18);
+  }
+  .device-chrome { display: block; position: absolute; inset: 0; z-index: 90; pointer-events: none; color: #101114; }
+  .app[data-theme='dark'] .device-chrome { color: #fff; }
+  .status-bar { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 34px 0 40px; font: 600 17px/1 var(--font); letter-spacing: -.2px; }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+  .dynamic-island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; display: flex; align-items: center; justify-content: flex-end; padding-right: 14px; }
+  .dynamic-island i { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #2b3350, #0a0c14 70%); box-shadow: 0 0 0 1.5px #0d0f18; }
+  .home-indicator { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 136px; height: 5px; border-radius: 3px; background: currentColor; opacity: .85; }
 }
 .map { position: absolute; inset: 0; }
 .map-dim { position: absolute; inset: 0; background: var(--dim); z-index: 8; animation: fade .2s; }

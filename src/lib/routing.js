@@ -183,3 +183,23 @@ export function sameRoute(a, b) {
   const off = pts.filter((p) => distanceToLine(p, a.coords) > 30).length;
   return off / pts.length < 0.08;
 }
+
+// Scooters and e-bikes ride like bikes, not cars: bicycle costing with a low
+// preference for roads, so Valhalla favors bike lanes, paths and quiet streets,
+// and avoids steep hills and rough surfaces.
+export async function getBikeRoute(from, to, { timeoutMs = 12000 } = {}) {
+  const data = await valhalla({
+    locations: locations(from, to),
+    costing: 'bicycle',
+    costing_options: { bicycle: { bicycle_type: 'Hybrid', use_roads: 0.1, use_hills: 0.3, avoid_bad_surfaces: 0.6, cycling_speed: 15 } },
+    directions_options: { units: 'kilometers' },
+  }, timeoutMs);
+  return parseTrip(data.trip);
+}
+
+// Driving distance and time for ride-hail estimates.
+export async function getDriveSummary(from, to, { timeoutMs = 10000 } = {}) {
+  const data = await valhalla({ locations: locations(from, to), costing: 'auto', directions_options: { units: 'kilometers' } }, timeoutMs);
+  const s = data.trip.summary;
+  return { distanceM: Math.round(s.length * 1000), durationMin: Math.max(1, Math.round(s.time / 60)) };
+}

@@ -16,7 +16,7 @@ import { bboxOf, distanceToLine, haversine } from './lib/geo.js';
 import { rememberPlace, reversePlace, SF_BBOX } from './lib/geocode.js';
 import { avoidPolygons, preferWaypoints, touchesAvoided, traceShape } from './lib/drawnRoute.js';
 import { useOfficialReports } from './lib/officialReports.js';
-import { getDrawnRoute, snapToPaths } from './lib/routing.js';
+import { getBikeRoute, getDrawnRoute, getWalkingRoute, snapToPaths } from './lib/routing.js';
 import { isDark } from './lib/sun.js';
 import { defaultOption, useRouteOptions } from './lib/useRouteOptions.js';
 import { nextManeuver, streetNear } from './lib/format.js';
@@ -30,6 +30,8 @@ import { makeVoiceConfirm, useAudioReporting } from './lib/useAudioReporting.js'
 import { useWalk } from './lib/useWalk.js';
 import { RidesMapContext } from './lib/rides.js';
 import { useScooters, useTransit } from './lib/useTransit.js';
+import { buildSegments } from './lib/tripPlan.js';
+import { TripGuide } from './components/TripGuide.jsx';
 import { IconClose, IconScooter } from './components/Icons.jsx';
 import { pushReport, pushVote, startSharing, undoShared } from './lib/sharedReports.js';
 import { DeviceChrome } from './components/DeviceChrome.jsx';
@@ -132,6 +134,7 @@ export default function App() {
   const [recenterKey, setRecenterKey] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [arrived, setArrived] = useState(false);
+  const [tripPlan, setTripPlan] = useState(null); // {trip, segs, i, rideCoords, rideM, dest}
   // The docked card (usual walk, walking, detour offer) can be shrunk to its header by
   // dragging it down; the Map tab opens it again.
   const [tucked, setTucked] = useState(false);
@@ -308,12 +311,68 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingStart, route.usual, commute]);
 
+  /* ---------- guided transit / scooter trips ---------- */
+  async function runSegment(plan, i) {
+    const seg = plan.segs[i];
+    if (!seg) { finishTrip(plan); return; }
+    if (seg.kind === 'walk') {
+      try {
+        const r = await getWalkingRoute(seg.from, seg.to);
+        setTripPlan({ ...plan, i, rideCoords: null });
+        setCommute({ id: `trip-${Date.now()}`, name: `To ${seg.label}`, start: { label: 'Start', coord: seg.from }, end: { label: seg.label, coord: seg.to }, route: r });
+        setArrived(false);
+        setPendingStart(true);
+      } catch (err) {
+        notify('Couldn’t plan that walk. Open the trip in its app instead.');
+        setTripPlan(null);
+      }
+      return;
+    }
+    let coords = seg.toCoord && seg.fromCoord ? [seg.fromCoord, seg.toCoord] : null;
+    let rideM = null;
+    if (seg.bike) {
+      const known = plan.trip.bikeRoute;
+      try {
+        const r = known || await getBikeRoute(seg.fromCoord, seg.toCoord);
+        coords = r.coords; rideM = r.distanceM;
+      } catch { /* straight line is fine */ }
+    }
+    setTripPlan({ ...plan, i, rideCoords: coords, rideM });
+    setArrived(false);
+    speak(seg.bike ? `Unlock the ${seg.name}.` : `Take the ${seg.line}.`);
+  }
+  function finishTrip(plan) {
+    setTripPlan(null);
+    setCommute((c) => ({ ...c, end: { label: plan.dest.name, coord: plan.dest.coord } }));
+    setArrived(true);
+    logEvent('Arrived', plan.dest.name);
+  }
+  function startTrip(trip) {
+    const plan = { trip, segs: buildSegments(trip, { from: find.start.coord, to: find.place.coord, toName: find.place.name }), i: 0, dest: { name: find.place.name, coord: find.place.coord } };
+    rememberPlace(find.place);
+    logEvent('Trip started', `To ${find.place.name}`);
+    setFind(null);
+    runSegment(plan, 0);
+  }
+  function tripNext() {
+    if (!tripPlan) return;
+    const next = tripPlan.i + 1;
+    if (next >= tripPlan.segs.length) finishTrip(tripPlan);
+    else runSegment(tripPlan, next);
+  }
+
   function endWalk(reason = 'Walk ended') {
+    setTripPlan(null);
     walk.stop();
     audio.stop();
     logEvent(reason, commute.end.label);
   }
   useEffect(() => {
+    if (walk.arrived && walk.active === false && !arrived && tripPlan) {
+      audio.stop();
+      tripNext();
+      return;
+    }
     if (walk.arrived && walk.active === false && !arrived) {
       setArrived(true);
       audio.stop();
@@ -632,6 +691,7 @@ export default function App() {
         selected={find.selected}
         onSelect={(id) => setFind((f) => ({ ...f, selected: id }))}
         onStart={startFromCompare}
+        onStartTrip={startTrip}
         onChange={() => setFind((f) => ({ ...f, step: 'search', place: null, selected: null, drawn: null, strokes: [] }))}
         onDraw={() => openDraw()}
         onRecenter={() => setRecenterKey((k) => k + 1)}
@@ -736,6 +796,9 @@ export default function App() {
     // Mid-walk a detour needs an answer, so it can't be shrunk.
     layer = 'dock';
     content = <DetourSheet route={route} placeOf={placeOf} onAccept={acceptDetour} onDecline={route.decline} collapsible={!walk.active} {...dockProps} />;
+  } else if (tripPlan && tripPlan.segs[tripPlan.i]?.kind === 'ride' && !walk.active && !pendingStart) {
+    layer = 'dock';
+    content = <TripGuide plan={tripPlan} onNext={tripNext} onEnd={() => setTripPlan(null)} {...dockProps} />;
   } else if (arrived) {
     layer = 'dock';
     content = <ArrivedSheet commute={commute} onDone={() => { setArrived(false); }} onActivity={() => { setArrived(false); setTab('profile'); }} />;
@@ -753,12 +816,13 @@ export default function App() {
   const showNav = !screen && !finding && !modal && !gmOverlay;
   const onMapScreen = !finding && tab === 'map' && panel !== 'nearby';
   // Idle Explore: nothing is walking, being compared or answered.
-  const gmMode = onMapScreen && !walk.active && !arrived && !pendingStart && !sheet && !showingOffer;
-  const exploring = !(walk.active || arrived || pendingStart || (find && find.step !== 'search' && find.step !== 'pick'));
+  const gmMode = onMapScreen && !walk.active && !arrived && !pendingStart && !tripPlan && !sheet && !showingOffer;
+  const exploring = !(walk.active || arrived || pendingStart || tripPlan || (find && find.step !== 'search' && find.step !== 'pick'));
   const rideVehicles = showRides && onMapScreen ? rides.data?.vehicles || [] : null;
   const others = compare.options.filter((o) => o.id !== find?.selected);
-  const mapStart = comparing ? find.start : commute.start;
-  const mapEnd = comparing ? { label: find.place.name, coord: find.place.coord } : commute.end;
+  const rideSeg = tripPlan && tripPlan.segs[tripPlan.i]?.kind === 'ride' && !walk.active ? tripPlan.segs[tripPlan.i] : null;
+  const mapStart = rideSeg ? { label: rideSeg.fromName, coord: rideSeg.fromCoord } : comparing ? find.start : commute.start;
+  const mapEnd = rideSeg ? { label: rideSeg.toName || tripPlan.dest.name, coord: rideSeg.toCoord } : comparing ? { label: find.place.name, coord: find.place.coord } : commute.end;
   const drawingStep = find?.step === 'draw';
   // The normal (direct) route is light yellow; any detour or safer route is amber.
   const routeTone = find?.step === 'compare'
@@ -786,7 +850,7 @@ export default function App() {
         pois={poiList}
         onPoi={onPoi}
         pin={place ? { coord: place.coord } : null}
-        activeCoords={exploring ? null : drawingStep ? null : find?.step === 'compare' ? selectedOption?.route.coords : altPreview || route.active?.coords}
+        activeCoords={exploring ? null : rideSeg ? tripPlan.rideCoords : drawingStep ? null : find?.step === 'compare' ? selectedOption?.route.coords : altPreview || route.active?.coords}
         usualCoords={exploring ? null : drawingStep ? compare.options.find((o) => o.id === 'opt-0')?.route.coords : find?.step === 'compare' ? others[0]?.route.coords : showUsual ? route.usual?.coords : null}
         routeLabel={find?.step === 'compare' || drawingStep ? null : route.using === 'alt' || altPreview ? 'Safer route' : null}
         routeTone={routeTone}
@@ -820,8 +884,8 @@ export default function App() {
       {drawingStep && <DrawHintBar kind={find.kind} onCancel={() => setFind(null)} />}
       {find?.step === 'pick' && <PickOnMapBar onCancel={() => setFind((f) => ({ ...f, step: 'search' }))} />}
       {onMapScreen && walk.active && <TurnCard maneuver={maneuver} />}
-      {onMapScreen && (walk.active || arrived || pendingStart) && <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />}
-      {onMapScreen && (walk.active || arrived || pendingStart) && (
+      {onMapScreen && (walk.active || arrived || pendingStart || tripPlan) && <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />}
+      {onMapScreen && (walk.active || arrived || pendingStart || tripPlan) && (
         <RoundButtons
           low={walk.active}
           listening={listening}

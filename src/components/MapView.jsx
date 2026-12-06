@@ -475,8 +475,35 @@ export default function MapView({
       // which fits a tall phone screen much better than north-up.
       const bearing = travelBearing(start.coord, end.coord);
       const pts = [...(activeCoords || []), ...(usualCoords || []), start.coord, end.coord];
-      const cam = map.cameraForBounds(bboxOf(pts), { padding: { top: 90, bottom: padBottom, left: 90, right: 80 }, bearing });
-      if (cam) map.easeTo({ ...cam, zoom: Math.min(17, cam.zoom + (pitch ? 0.9 : 0.3)), pitch, bearing, duration: 700 });
+      const opts = { padding: { top: 90, bottom: padBottom, left: 90, right: 80 }, bearing };
+      const bb = bboxOf(pts);
+      let cam = map.cameraForBounds(bb, opts);
+      let bump = pitch ? 0.9 : 0.3;
+      if (!cam || cam.zoom < 14) {
+        // A long route (a scooter ride, a transit leg): on a tilted, turned map cameraForBounds over-pads and zooms far out,
+        // so work the zoom out ourselves from the route's size once it is turned to the bearing.
+        const [[w, s0], [e, n]] = bb;
+        const R = 6378137, rad = Math.PI / 180;
+        const pt = (lng, lat) => [R * lng * rad, R * Math.log(Math.tan(Math.PI / 4 + (lat * rad) / 2))];
+        const th = bearing * rad;
+        const xs = [], ys = [];
+        for (const [lng, lat] of [[w, s0], [w, n], [e, s0], [e, n]]) {
+          const [x, y] = pt(lng, lat);
+          xs.push(x * Math.cos(th) - y * Math.sin(th));
+          ys.push(x * Math.sin(th) + y * Math.cos(th));
+        }
+        const spanM = Math.max(1, Math.max(...xs) - Math.min(...xs));
+        const spanH = Math.max(1, Math.max(...ys) - Math.min(...ys));
+        const box = map.getContainer();
+        const availW = Math.max(60, box.clientWidth - opts.padding.left - opts.padding.right);
+        const availH = Math.max(60, box.clientHeight - opts.padding.top - opts.padding.bottom);
+        const mPerPx = Math.max(spanM / availW, spanH / availH);
+        const lat = (s0 + n) / 2;
+        const z = Math.log2((2 * Math.PI * R * Math.cos(lat * rad)) / (512 * mPerPx));
+        cam = { center: [(w + e) / 2, lat], zoom: z, padding: opts.padding };
+        bump = 0;
+      }
+      map.easeTo({ ...cam, zoom: Math.min(17, cam.zoom + bump), pitch, bearing, duration: 700, padding: opts.padding });
     };
     if (readyRef.current) fit();
     else map.once('am-ready', fit);

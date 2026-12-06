@@ -15,7 +15,9 @@ const TRANSIT_FIELDS = [
   'routes.legs.steps.travelMode', 'routes.legs.steps.staticDuration',
   'routes.legs.steps.transitDetails.transitLine', 'routes.legs.steps.transitDetails.stopCount',
   'routes.legs.steps.transitDetails.stopDetails.departureTime', 'routes.legs.steps.transitDetails.stopDetails.arrivalTime',
-  'routes.legs.steps.transitDetails.stopDetails.departureStop.name',
+  'routes.legs.steps.transitDetails.stopDetails.departureStop.name', 'routes.legs.steps.transitDetails.stopDetails.departureStop.location',
+  'routes.legs.steps.transitDetails.stopDetails.arrivalStop.name', 'routes.legs.steps.transitDetails.stopDetails.arrivalStop.location',
+  'routes.legs.steps.startLocation', 'routes.legs.steps.endLocation',
 ].join(',');
 
 const ll = (c) => ({ location: { latLng: { latitude: c[1], longitude: c[0] } } });

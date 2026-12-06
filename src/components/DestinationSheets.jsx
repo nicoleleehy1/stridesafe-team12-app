@@ -8,6 +8,7 @@ import { recentPlaces, searchPlaces } from '../lib/geocode.js';
 import { Btn, Row, Segmented, Sheet } from './Chrome.jsx';
 import { IconBack, IconBus, IconClock, IconClose, IconDraw, IconExternal, IconHome, IconLocate, IconPin, IconUndo, IconWalk } from './Icons.jsx';
 import { OtherWays } from './OtherWays.jsx';
+import { IconCar, RideHail } from './RideHail.jsx';
 
 const detail = (p) => [p.where, p.distanceM != null ? fmtDistance(p.distanceM) : null].filter(Boolean).join(', ');
 
@@ -119,12 +120,14 @@ function safetyLine(o) {
 }
 
 /* 12 · Compare routes */
-export function CompareRoutesSheet({ place, from, compare, selected, onSelect, onStart, onChange, onDraw, onRecenter }) {
+export function CompareRoutesSheet({ place, from, compare, selected, onSelect, onStart, onStartTrip, onChange, onDraw, onRecenter }) {
   const { options, state } = compare;
   const [way, setWay] = useState('walk');
   const [trip, setTrip] = useState(null);
+  const [hail, setHail] = useState(null);
   const walkBest = options.find((o) => o.id === selected) || options[0];
   const leaving = way === 'other' && trip && trip.kind !== 'walk';
+  const canStartTrip = leaving && onStartTrip && (trip.kind === 'scooter' ? trip.vehicleCoord : trip.legs.some((l) => l.mode !== 'walk'));
   const chosen = options.find((o) => o.id === selected);
   return (
     <>
@@ -141,10 +144,19 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
         footer={(
           <div className="actions row">
             {way === 'walk' && onDraw && <Btn kind="secondary" onClick={onDraw} style={{ flex: '0 0 auto' }} aria-label="Draw your own route"><IconDraw width={20} height={20} /> Draw</Btn>}
-            {leaving ? (
+            {canStartTrip ? (
+              <>
+                <a className="btn secondary" style={{ flex: '0 0 auto' }} href={trip.link} target="_blank" rel="noreferrer" aria-label={trip.kind === 'scooter' ? `Open ${trip.operator}` : 'Open in Google Maps'}>
+                  <IconExternal width={18} height={18} />
+                </a>
+                <Btn onClick={() => onStartTrip(trip)}>Start trip</Btn>
+              </>
+            ) : leaving ? (
               <a className="btn primary" href={trip.link} target="_blank" rel="noreferrer">
                 {trip.kind === 'scooter' ? `Open ${trip.operator}` : 'Open in Google Maps'} <IconExternal width={16} height={16} />
               </a>
+            ) : way === 'ride' ? (
+              hail ? <a className="btn primary" href={hail.link} target="_blank" rel="noreferrer">Open {hail.app === 'uber' ? 'Uber' : 'Lyft'} <IconExternal width={16} height={16} /></a> : <Btn disabled>Pick a ride</Btn>
             ) : way === 'other' ? (
               <Btn disabled>Pick a way to go</Btn>
             ) : (
@@ -162,6 +174,7 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
               options={[
                 { id: 'walk', label: 'Walk', icon: <IconWalk width={16} height={16} /> },
                 { id: 'other', label: 'Transit and scooters', icon: <IconBus width={16} height={16} /> },
+                { id: 'ride', label: 'Lyft and Uber', icon: <IconCar /> },
               ]}
             />
           </div>
@@ -184,6 +197,8 @@ export function CompareRoutesSheet({ place, from, compare, selected, onSelect, o
             </div>
             
           </>
+        ) : way === 'ride' ? (
+          <RideHail from={from} to={place.coord} toName={place.name} selected={hail} onSelect={setHail} />
         ) : (
           <OtherWays
             from={from}

@@ -5,6 +5,7 @@
 const WALK_MPS = 1.3;
 const UNLOCK_MIN = 1;
 const secs = (d) => Number(String(d || '0s').replace('s', '')) || 0;
+const pt = (loc) => (loc?.latLng && Number.isFinite(loc.latLng.longitude) ? [loc.latLng.longitude, loc.latLng.latitude] : null);
 const VEHICLE = { BUS: 'bus', INTERCITY_BUS: 'bus', TROLLEYBUS: 'bus', HEAVY_RAIL: 'rail', SUBWAY: 'rail', COMMUTER_TRAIN: 'rail', RAIL: 'rail', METRO_RAIL: 'rail', LIGHT_RAIL: 'tram', TRAM: 'tram', CABLE_CAR: 'tram', FERRY: 'ferry' };
 
 export function mapsLink(from, to, mode = 'transit') {
@@ -33,6 +34,9 @@ export function transitTrip(route, i, { from, to, now = Date.now() } = {}) {
         color: line.color || null,
         textColor: line.textColor || null,
         from: t.stopDetails?.departureStop?.name || '',
+        to: t.stopDetails?.arrivalStop?.name || '',
+        fromCoord: pt(t.stopDetails?.departureStop?.location),
+        toCoord: pt(t.stopDetails?.arrivalStop?.location),
         stops: t.stopCount || null,
         departAt: Number.isFinite(depart) ? depart : null,
         minutes: Number.isFinite(arrive) && Number.isFinite(depart) ? Math.round((arrive - depart) / 60000) : Math.round(secs(s.staticDuration) / 60),
@@ -41,8 +45,10 @@ export function transitTrip(route, i, { from, to, now = Date.now() } = {}) {
       walkS += secs(s.staticDuration);
       if (firstDepart == null) walkBeforeS += secs(s.staticDuration);
       const last = legs[legs.length - 1];
-      if (last?.mode === 'walk') last.seconds += secs(s.staticDuration);
-      else legs.push({ mode: 'walk', seconds: secs(s.staticDuration) });
+      if (last?.mode === 'walk') {
+        last.seconds += secs(s.staticDuration);
+        last.toCoord = pt(s.endLocation) || last.toCoord;
+      } else legs.push({ mode: 'walk', seconds: secs(s.staticDuration), fromCoord: pt(s.startLocation), toCoord: pt(s.endLocation) });
     }
   }
   for (const l of legs) if (l.mode === 'walk') l.minutes = Math.max(1, Math.round(l.seconds / 60));

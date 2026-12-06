@@ -37,7 +37,8 @@ export function typeMap(data) {
 
 // Usable vehicles near a point, nearest first. Disabled, reserved and
 // nearly flat ones are left out.
-export function nearbyVehicles(operator, data, types, at, { withinM = 400, limit = 5, minRangeM = 3000 } = {}) {
+// `vehicles` is every usable one in range (up to `mapLimit`) for map pins.
+export function nearbyVehicles(operator, data, types, at, { withinM = 400, limit = 5, mapLimit = 40, minRangeM = 3000 } = {}) {
   const out = [];
   for (const b of data?.data?.bikes || []) {
     if (b.is_disabled === true || b.is_disabled === 1 || b.is_reserved === true || b.is_reserved === 1) continue;
@@ -49,10 +50,13 @@ export function nearbyVehicles(operator, data, types, at, { withinM = 400, limit
     if (range != null && range < minRangeM) continue;
     const d = haversine(at, coord);
     if (d > withinM) continue;
-    out.push({ id: `${operator.id}-${b.bike_id}`, operator: operator.id, kind: t.kind, coord, distanceM: Math.round(d), rangeM: range });
+    // Some feeds (Bay Wheels) give a link that opens the operator's app at the scanner.
+    const uri = b.rental_uris?.ios || b.rental_uris?.android || b.rental_uris?.web;
+    const unlock = typeof uri === 'string' && uri.startsWith('https://') ? uri : null;
+    out.push({ id: `${operator.id}-${b.bike_id}`, operator: operator.id, kind: t.kind, coord, distanceM: Math.round(d), rangeM: range, unlock });
   }
   out.sort((a, b) => a.distanceM - b.distanceM);
   const kinds = {};
   for (const v of out) kinds[v.kind] = (kinds[v.kind] || 0) + 1;
-  return { count: out.length, kinds, nearest: out.slice(0, limit) };
+  return { count: out.length, kinds, nearest: out.slice(0, limit), vehicles: out.slice(0, mapLimit) };
 }

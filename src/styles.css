@@ -262,6 +262,19 @@ textarea.field { resize: vertical; }
 .report-pin.official.selected .report-dot { background: var(--accent); border-color: var(--ink); }
 .route-label { font: 600 11px/1 var(--font); padding: 6px 9px; border-radius: 7px; background: var(--accent); color: var(--accent-ink); pointer-events: none; white-space: nowrap; }
 .user-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 8px rgba(255,178,26,.25); }
+/* Shared scooters and e-bikes: small neutral pins, a label with an unlock link on tap. */
+.ride-pin { cursor: pointer; }
+.ride-dot { width: 24px; height: 24px; border-radius: 50%; background: var(--surface); color: var(--ink); border: 1.5px solid var(--pin); display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.22); }
+.ride-pin.selected { z-index: 2; }
+.ride-pin.selected .ride-dot { background: var(--accent); color: var(--accent-ink); border-color: var(--ink); }
+.ride-label { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 9px 10px; font-size: 12px; line-height: 1.2; cursor: default; }
+.ride-label[hidden] { display: none; }
+.ride-label .ride-range { opacity: .75; margin-top: -4px; }
+.ride-label a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.rides-chip { left: 76px; right: 70px; top: calc(78px + var(--safe-top)); border-radius: 12px; padding: 8px 8px 8px 12px; display: flex; align-items: center; gap: 10px; font: var(--t-cap); color: var(--ink); }
+.rides-chip span { flex: 1; min-width: 0; }
+.rides-chip button { border: none; background: var(--fill); color: var(--ink-2); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.transit-map-btn { margin-top: 4px; width: 100%; border: none; border-top: 1px solid var(--hair); background: none; padding: 12px 0 4px; text-align: left; font: 500 14px/1.2 var(--font); color: var(--accent-line); cursor: pointer; }
 .map.drawing .maplibregl-canvas, .map.picking .maplibregl-canvas { cursor: crosshair; }
 
 /* ---------- sheets ----------

@@ -3,6 +3,7 @@
 // public feeds. Used in the brief.
 import { fmtDistance } from '../lib/format.js';
 import { BART_COLORS, minutesLabel, useScooters, useTransit } from '../lib/useTransit.js';
+import { useShowRidesOnMap } from '../lib/rides.js';
 import { IconBus, IconExternal, IconScooter, IconTrain } from './Icons.jsx';
 
 function LineBadge({ stop, line }) {
@@ -14,6 +15,7 @@ function LineBadge({ stop, line }) {
 
 function Scooters({ coord }) {
   const { data } = useScooters(coord);
+  const showOnMap = useShowRidesOnMap();
   const ops = (data?.operators || []).filter((o) => o.count > 0);
   if (!data) return null;
   return (
@@ -43,6 +45,9 @@ function Scooters({ coord }) {
         </ul>
       ) : (
         <p className="transit-none">None parked close by right now</p>
+      )}
+      {ops.length > 0 && showOnMap && (
+        <button className="transit-map-btn" onClick={showOnMap}>See where they are on the map</button>
       )}
     </article>
   );

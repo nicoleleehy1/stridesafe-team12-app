@@ -6,6 +6,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { categoryInfo, groupOf } from '../data/categories.js';
 import { groupIconMarkup } from '../data/groupIcons.js';
 import { bboxOf, circlePolygon, pointAlong, lineLength } from '../lib/geo.js';
+import { fmtDistance } from '../lib/format.js';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -195,6 +196,20 @@ function el(className, html) {
   return d;
 }
 
+// Small glyphs for scooter and e-bike pins (same strokes as Icons.jsx).
+const RIDE_SVG = {
+  scooter: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 18h7M15 5h2l1.5 10.5M13 5h4"/></svg>',
+  ebike: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h7l2.5 7.5M9 9 12 16.5h3M14 6h3"/></svg>',
+};
+const escapeHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function rideLabel(v) {
+  const what = v.kind === 'scooter' ? 'scooter' : 'e-bike';
+  const range = v.rangeM != null ? `<span class="ride-range">${Math.round(v.rangeM / 1609.34)} mi of charge left</span>` : '';
+  return `<span class="pin-label ride-label"><span>${escapeHtml(v.operatorName)} ${what}, ${fmtDistance(v.distanceM)} away</span>${range}`
+    + `<a href="${escapeHtml(v.unlock)}" target="_blank" rel="noreferrer">Unlock in ${escapeHtml(v.operatorName)}</a></span>`;
+}
+
 function travelBearing(a, b) {
   const toR = (d) => (d * Math.PI) / 180;
   const y = Math.sin(toR(b[0] - a[0])) * Math.cos(toR(b[1]));
@@ -205,7 +220,7 @@ function travelBearing(a, b) {
 
 export default function MapView({
   start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, onMapPick, padBottom = 430, mode = '3d',
-  routeTone = 'detour', drawing = null, theme = 'light',
+  routeTone = 'detour', drawing = null, theme = 'light', vehicles = null,
 }) {
   const pitch = mode === '2d' ? 0 : 55;
   const modeRef = useRef(mode);
@@ -215,7 +230,8 @@ export default function MapView({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const readyRef = useRef(false);
-  const markersRef = useRef({ reports: new Map(), fixed: [], user: null, routeLabel: null });
+  const markersRef = useRef({ reports: new Map(), rides: new Map(), fixed: [], user: null, routeLabel: null });
+  const rideOpenRef = useRef(null);
   const onSelectRef = useRef(onSelectReport);
   onSelectRef.current = onSelectReport;
   const onPickRef = useRef(onMapPick);
@@ -254,6 +270,7 @@ export default function MapView({
     return () => {
       readyRef.current = false;
       markersRef.current.reports.clear();
+      markersRef.current.rides.clear();
       markersRef.current.user = null;
       markersRef.current.routeLabel = null;
       map.remove();
@@ -415,6 +432,71 @@ export default function MapView({
       node.setAttribute('role', 'button');
     }
   }, [reports, selectedId, labelIds]);
+
+  // Shared scooters and e-bikes near the walker. Tap a pin for its operator,
+  // distance and charge, and a link to unlock it in the operator's app.
+  const showingRides = Boolean(vehicles);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const existing = markersRef.current.rides;
+    const list = vehicles || [];
+    const ids = new Set(list.map((v) => v.id));
+    for (const [id, m] of existing) {
+      if (!ids.has(id)) {
+        m.remove();
+        existing.delete(id);
+      }
+    }
+    for (const v of list) {
+      let m = existing.get(v.id);
+      if (!m) {
+        const node = el('ride-pin');
+        node.setAttribute('role', 'button');
+        node.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (e.target.closest('a')) return; // the unlock link opens on its own
+          const open = rideOpenRef.current === v.id ? null : v.id;
+          rideOpenRef.current = open;
+          for (const [id, other] of markersRef.current.rides) {
+            const n = other.getElement();
+            n.classList.toggle('selected', id === open);
+            n.querySelector('.ride-label')?.toggleAttribute('hidden', id !== open);
+          }
+        });
+        m = new maplibregl.Marker({ element: node }).setLngLat(v.coord).addTo(map);
+        existing.set(v.id, m);
+      } else {
+        m.setLngLat(v.coord);
+      }
+      const node = m.getElement();
+      const open = rideOpenRef.current === v.id;
+      node.innerHTML = `${rideLabel(v)}<span class="ride-dot">${RIDE_SVG[v.kind] || RIDE_SVG.ebike}</span>`;
+      node.querySelector('.ride-label').toggleAttribute('hidden', !open);
+      node.classList.toggle('selected', open);
+      node.setAttribute('aria-label', `${v.operatorName} ${v.kind === 'scooter' ? 'scooter' : 'e-bike'}, ${fmtDistance(v.distanceM)} away`);
+    }
+  }, [vehicles]);
+
+  // When the pins first appear, frame the walker and the nearest few.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !showingRides) {
+      rideOpenRef.current = null;
+      return;
+    }
+    const near = (vehicles || []).slice(0, 8).map((v) => v.coord);
+    if (!near.length) return;
+    const here = user || start.coord;
+    const go = () => {
+      const cam = map.cameraForBounds(bboxOf([here, ...near]), { padding: { top: 140, bottom: 200, left: 70, right: 70 }, bearing: map.getBearing() });
+      if (cam) map.easeTo({ ...cam, zoom: Math.min(17.5, cam.zoom), pitch: Math.min(pitch, 40), duration: 700 });
+    };
+    if (readyRef.current) go();
+    else map.once('am-ready', go);
+    // Only when the pins are turned on or the first ones arrive, not on every refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showingRides, Boolean(vehicles?.length)]);
 
   // User dot, followed by the camera while walking.
   useEffect(() => {

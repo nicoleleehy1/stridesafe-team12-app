@@ -13,7 +13,9 @@ let cache = null;
 
 const decode = (s = '') => s
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-  .replace(/&amp;/g, '&').replace(/&#8217;|&rsquo;/g, '’').replace(/&#8216;|&lsquo;/g, '‘').replace(/&#8220;|&#8221;/g, '"')
+  .replace(/&amp;/g, '&')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+ .replace(/&#8217;|&rsquo;/g, '’').replace(/&#8216;|&lsquo;/g, '‘').replace(/&#8220;|&#8221;/g, '"')
   .replace(/&#8211;/g, '–').replace(/&#8212;/g, '—').replace(/&quot;/g, '"').replace(/&#039;|&#8217;/g, '’').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 const tag = (xml, name) => decode(xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`))?.[1] || '');

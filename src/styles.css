@@ -275,13 +275,14 @@ textarea.field { resize: vertical; }
 .pin-end { width: 22px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--ink); pointer-events: none; }
 .pin-label { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; font: 500 11px/1 var(--font); padding: 6px 8px; border-radius: 7px; background: var(--pin); color: var(--pin-ink); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
 .report-pin { cursor: pointer; }
-.report-dot { width: 26px; height: 26px; border-radius: 50%; background: var(--pin); border: 2px solid var(--surface); display: grid; place-items: center; color: var(--pin-ink); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
-.report-pin.urgent .report-dot { background: #3d3a35; color: #fff; }
-.report-pin.selected .report-dot { background: var(--accent); color: var(--accent-ink); border-color: var(--ink); }
-.report-pin.far { opacity: .55; }
-.report-pin.official .report-dot { width: 20px; height: 20px; background: var(--surface); color: var(--ink-2); border: 1.5px solid var(--pin); }
-.report-pin.official .report-dot svg { width: 11px; height: 11px; }
-.report-pin.official.selected .report-dot { background: var(--accent); border-color: var(--ink); }
+/* borderless discs with a soft lift: yellow for walker reports, white for city data */
+.report-dot { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: var(--accent-ink); box-shadow: 0 4px 12px rgba(21,18,11,.22), 0 1px 3px rgba(21,18,11,.16); transition: transform .15s; }
+.report-dot svg { width: 18px; height: 18px; stroke-width: 1.8; }
+.report-pin.urgent .report-dot { background: #1a2230; color: #ffb21a; }
+.report-pin.official .report-dot { width: 29px; height: 29px; background: var(--surface); color: var(--ink); }
+.report-pin.official .report-dot svg { width: 16px; height: 16px; }
+.report-pin.selected .report-dot, .report-pin.official.selected .report-dot { background: var(--accent); color: var(--accent-ink); transform: scale(1.18); }
+.report-pin.far { opacity: .85; }
 .route-label { font: 600 11px/1 var(--font); padding: 6px 9px; border-radius: 7px; background: var(--accent); color: var(--accent-ink); pointer-events: none; white-space: nowrap; }
 .user-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 8px rgba(255,178,26,.25); }
 /* Shared scooters and e-bikes: small neutral pins, a label with an unlock link on tap. */

@@ -146,7 +146,7 @@ function travelBearing(a, b) {
 
 
 export default function MapView({
-  start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, onMapPick, padBottom = 430, mode = '3d',
+  start, end, activeCoords, usualCoords, routeLabel, zones, reports, labelIds, user, selectedId, onSelectReport, recenterKey, follow, hold = false, onMapPick, padBottom = 430, mode = '3d',
   routeTone = 'detour', drawing = null, theme = 'light', vehicles = null,
   basemap = 'standard', explore = false, view = null, onView = null, pois = null, onPoi = null, pin = null,
 }) {
@@ -175,6 +175,10 @@ export default function MapView({
   onPickRef.current = onMapPick;
   const drawRef = useRef(drawing);
   drawRef.current = drawing;
+  // `hold`: leave the camera where the walker put it (drawing, and looking at what they drew).
+  const holdRef = useRef(hold);
+  holdRef.current = hold;
+  const recenterRef = useRef(recenterKey);
 
   // Create the map once.
   useEffect(() => {
@@ -454,20 +458,24 @@ export default function MapView({
     }
     if (!markersRef.current.user) markersRef.current.user = new maplibregl.Marker({ element: el('user-dot') }).setLngLat(user).addTo(map);
     else markersRef.current.user.setLngLat(user);
-    if (follow && readyRef.current) map.easeTo({ center: user, duration: 900, padding: { top: 120, bottom: 260, left: 0, right: 0 } });
+    if (follow && readyRef.current && !holdRef.current) map.easeTo({ center: user, duration: 900, padding: { top: 120, bottom: 260, left: 0, right: 0 } });
   }, [user, follow]);
 
   // Frame the walk / recenter.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    // A recenter tap counts once. It used to stay "on", so every later change zoomed back to the walker.
+    const asked = recenterKey !== recenterRef.current;
+    recenterRef.current = recenterKey;
     const fit = () => {
       if (exploreRef.current) {
         // Explore is free-roaming: the camera only moves when asked (locate, or `view` below).
-        if (user && recenterKey > 0) map.easeTo({ center: user, zoom: 15.6, pitch: 0, bearing: 0, duration: 700 });
+        if (user && asked) map.easeTo({ center: user, zoom: 15.6, pitch: 0, bearing: 0, duration: 700 });
         return;
       }
-      if (user && (recenterKey > 0 || follow)) {
+      if (holdRef.current && !asked) return;
+      if (user && (asked || follow)) {
         map.easeTo({ center: user, zoom: 17, pitch, bearing: travelBearing(start.coord, end.coord), duration: 700, padding: { top: 120, bottom: 260, left: 0, right: 0 } });
         return;
       }
@@ -508,7 +516,7 @@ export default function MapView({
     if (readyRef.current) fit();
     else map.once('am-ready', fit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recenterKey, follow, mode, explore, activeCoords && activeCoords.length, usualCoords && usualCoords.length, start, end, padBottom]);
+  }, [recenterKey, follow, mode, explore, activeCoords && activeCoords.length, usualCoords && usualCoords.length, String(start?.coord), String(end?.coord), padBottom, hold]);
 
   // Swap the base map (standard / satellite / night). Our layers are re-added on style.load.
   useEffect(() => {

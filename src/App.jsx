@@ -867,6 +867,7 @@ export default function App() {
         onSelectReport={(id) => setSheet({ type: 'confirm', id })}
         recenterKey={recenterKey}
         follow={walk.active}
+        hold={drawingStep || (find?.step === 'compare' && find.selected === 'opt-drawn')}
         mode={exploring ? (settings.mapMode || '2d') : (settings.mapMode || '3d')}
         theme={theme}
         vehicles={rideVehicles}

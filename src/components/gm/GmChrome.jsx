@@ -1,6 +1,7 @@
 // Floating map chrome in the Google Maps layout: search pill with mic, Ask and
 // profile; quick chips (Home, Office, BART, Bus, Scooters...); the layers /
 // locate / directions buttons; and the Explore / You / Contribute tab bar.
+import { useEffect, useRef, useState } from 'react';
 import { AskIcon, GI, PinLogo } from './GmIcons.jsx';
 import { IconGear, IconLocate } from '../Icons.jsx';
 
@@ -40,13 +41,42 @@ export function GmChips({ chips, active, onPick }) {
   );
 }
 
+// The four map buttons start as one stacked button (settings on top). Tapping
+// it unfolds the stack into alerts, layers, locate and settings; tapping
+// outside, or choosing layers, locate or settings, folds it back.
 export function MapFabs({ onLayers, onLocate, onSettings, located, onAlerts, alertsOn = true }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [open]);
+  const fold = (fn) => () => { setOpen(false); fn?.(); };
+  const items = [
+    onAlerts && { key: 'alerts', label: alertsOn ? 'Hide alerts on the map' : 'Show alerts on the map', on: alertsOn, pressed: alertsOn, click: onAlerts, icon: <GI n="warn" size={26} /> },
+    { key: 'layers', label: 'Map layers', click: fold(onLayers), icon: <GI n="layers" size={26} /> },
+    { key: 'locate', label: 'Recenter map', on: located, click: fold(onLocate), icon: <IconLocate width={28} height={28} strokeWidth={2.2} /> },
+    onSettings && { key: 'settings', label: open ? 'Settings' : 'Map buttons', click: () => (open ? fold(onSettings)() : setOpen(true)), icon: <IconGear width={26} height={26} strokeWidth={2} /> },
+  ].filter(Boolean);
   return (
-    <div className="gm-fabs">
-      {onAlerts && <button className="gm-fab" onClick={onAlerts} aria-label={alertsOn ? 'Hide alerts on the map' : 'Show alerts on the map'} aria-pressed={alertsOn} data-on={alertsOn ? '1' : '0'}><GI n="warn" size={26} /></button>}
-      <button className="gm-fab" onClick={onLayers} aria-label="Map layers"><GI n="layers" size={26} /></button>
-      <button className="gm-fab" onClick={onLocate} aria-label="Recenter map" data-on={located ? '1' : '0'}><IconLocate width={28} height={28} strokeWidth={2.2} /></button>
-      {onSettings && <button className="gm-fab" onClick={onSettings} aria-label="Settings"><IconGear width={26} height={26} strokeWidth={2} /></button>}
+    <div className={`gm-fabs ${open ? 'open' : 'stacked'}`} ref={ref}>
+      {items.map((it, idx) => (
+        <button
+          key={it.key}
+          className="gm-fab"
+          style={{ '--d': items.length - 1 - idx }}
+          onClick={it.click}
+          aria-label={it.label}
+          aria-expanded={it.key === 'settings' ? open : undefined}
+          aria-pressed={it.pressed}
+          data-on={it.on === undefined ? undefined : it.on ? '1' : '0'}
+          tabIndex={!open && it.key !== 'settings' ? -1 : undefined}
+        >
+          {it.icon}
+        </button>
+      ))}
     </div>
   );
 }

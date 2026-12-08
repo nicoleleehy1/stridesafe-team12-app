@@ -446,3 +446,11 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 /* tighter space between a section title and its gallery */
 .gm-h2, .app .gm-h2 { padding-bottom: 4px; }
 .gm-h2 + .gm-hscroll { padding-top: 6px; }
+
+/* map buttons: stacked like overlapping discs, unfold on tap */
+.gm-fab { position: relative; transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .22s, box-shadow .2s; transition-delay: calc(var(--d, 0) * 18ms); }
+.gm-fabs.stacked .gm-fab { transform: translateY(calc(var(--d) * (64px - 7px))) scale(calc(1 - var(--d) * .06)); pointer-events: none; z-index: calc(10 - var(--d)); }
+.gm-fabs.stacked .gm-fab[style*='--d: 0'] { pointer-events: auto; transform: none; }
+.gm-fabs.stacked .gm-fab[style*='--d: 3'] { opacity: 0; }
+.gm-fabs.open .gm-fab { transform: none; opacity: 1; }
+.gm-fabs.stacked { cursor: pointer; }

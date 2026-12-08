@@ -401,8 +401,37 @@ export function ArrivedSheet({ commute, onDone, onActivity }) {
   );
 }
 
+/* Heard a trigger phrase: scared, in danger, or wants another way */
+export function SafetySheet({ kind, heard, canReroute, rerouted, onReroute, onClose }) {
+  const danger = kind === 'danger';
+  return (
+    <Sheet
+      title={danger ? 'Are you okay?' : rerouted ? 'Rerouting you' : 'Looking for a safer way'}
+      subtitle={heard ? `Heard: “${heard}”` : undefined}
+      onClose={onClose}
+      footer={(
+        <div className="actions">
+          {danger && <a className="btn primary" href="tel:911">Call 911</a>}
+          {canReroute && !rerouted && <Btn kind={danger ? 'secondary' : 'primary'} onClick={onReroute}>Take the safer route</Btn>}
+          <Btn kind={danger || canReroute ? 'plain' : 'primary'} onClick={onClose}>{danger ? 'I’m okay' : rerouted ? 'Done' : 'Keep my route'}</Btn>
+        </div>
+      )}
+    >
+      <p className="cap">
+        {rerouted
+          ? 'Your route now avoids the reports near you.'
+          : canReroute
+            ? 'There is a safer route that avoids nearby reports. It takes a little longer.'
+            : danger
+              ? 'I did not find a safer route right now. Stay in well-lit areas and call 911 if you need help.'
+              : 'Your current route is already the safest one I found.'}
+      </p>
+    </Sheet>
+  );
+}
+
 /* Sound detection controls */
-export function ListeningSheet({ audio, onClose, onUploadClip }) {
+export function ListeningSheet({ audio, onClose, onUploadClip, onSimulatePhrase }) {
   const { state, level, lastResult, stop, start, captureNow, sensitivity, setSensitivity, analyzing, error } = audio;
   const on = state !== 'off';
   const pct = level ? Math.max(0, Math.min(100, ((level.db + 70) / 70) * 100)) : 0;
@@ -431,7 +460,13 @@ export function ListeningSheet({ audio, onClose, onUploadClip }) {
           <div className="meter-threshold" style={{ left: `${thr}%` }} />
         </div>
       )}
-      <p className="cap">Only sounds past the amber line are checked.</p>
+      <p className="cap">Only sounds past the amber line are checked. Also listening for phrases like “help”, “I’m scared” and “reroute me”.</p>
+      {on && onSimulatePhrase && (
+        <div className="actions row" style={{ marginTop: 10 }}>
+          <Btn kind="secondary" className="small" onClick={() => onSimulatePhrase('help me')}>Demo: say “help”</Btn>
+          <Btn kind="secondary" className="small" onClick={() => onSimulatePhrase('reroute me')}>Demo: say “reroute me”</Btn>
+        </div>
+      )}
       <div className="list plain-rows" style={{ marginTop: 14 }}>
         <div className="list-row" style={{ display: 'block' }}>
           <div className="row-between"><span className="row-title">Sensitivity</span><span className="row-sub">{sensitivity < 0.35 ? 'Very loud only' : sensitivity > 0.7 ? 'Sensitive' : 'Balanced'}</span></div>

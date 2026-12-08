@@ -3,7 +3,7 @@ import MapView from './components/MapView.jsx';
 import { BottomNav, RoundButtons, SearchPill, SideRail, TurnCard } from './components/Chrome.jsx';
 import {
   AlertsSheet, AnalyzingSheet, ArrivedSheet, ConfirmSheet, DetourSheet, ListenPermissionSheet, ListeningSheet, MicOffSheet, NoticeSheet,
-  PostedSheet, ReportChooser, ReviewSheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
+  PostedSheet, ReportChooser, ReviewSheet, SafetySheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
 } from './components/Sheets.jsx';
 import { ProfilePage, SettingsSheet } from './components/ActivityView.jsx';
 import { CompareRoutesSheet, DrawHintBar, DrawRouteSheet, FindDestinationSheet, PickOnMapBar } from './components/DestinationSheets.jsx';
@@ -27,6 +27,7 @@ import {
 } from './lib/store.js';
 import { useAdaptiveRoute } from './lib/useAdaptiveRoute.js';
 import { makeVoiceConfirm, useAudioReporting } from './lib/useAudioReporting.js';
+import { classifyPhrase, useTriggerWords } from './lib/triggerWords.js';
 import { useWalk } from './lib/useWalk.js';
 import { RidesMapContext } from './lib/rides.js';
 import { useScooters, useTransit } from './lib/useTransit.js';
@@ -188,6 +189,15 @@ export default function App() {
   const audio = useAudioReporting({ getCoord: currentCoord, onDraft: onAudioDraft, onNotice: notify });
   const voiceConfirm = useMemo(() => makeVoiceConfirm(), []);
   const listening = audio.state !== 'off';
+
+  // Trigger phrases ("help", "I'm scared", "reroute me") while sound detection is on.
+  const onPhrase = useCallback(({ kind, heard }) => {
+    logEvent('Trigger phrase heard', kind === 'danger' ? 'Danger phrase' : 'Reroute request');
+    speak(kind === 'danger' ? 'Are you okay? I can find a safer way or call 911.' : 'Looking for a safer way.');
+    setSheet({ type: 'safety', kind, heard });
+  }, []);
+  useTriggerWords({ active: listening, onHeard: onPhrase });
+  const simulatePhrase = useCallback((text) => { const kind = classifyPhrase(text); if (kind) onPhrase({ kind, heard: text }); }, [onPhrase]);
 
   async function turnOnListening() {
     settingsStore.set((s) => ({ ...s, listenPref: 'on' }));
@@ -723,7 +733,19 @@ export default function App() {
   } else if (s?.type === 'micoff') {
     content = <MicOffSheet message={audio.error} onRetry={turnOnListening} onContinue={() => setSheet(null)} />;
   } else if (s?.type === 'listening') {
-    content = <ListeningSheet audio={audio} onUploadClip={audio.uploadClip} onClose={closeSheet} />;
+    content = <ListeningSheet audio={audio} onUploadClip={audio.uploadClip} onClose={closeSheet} onSimulatePhrase={simulatePhrase} />;
+  } else if (s?.type === 'safety') {
+    const canReroute = Boolean(route.alt) && route.using !== 'alt';
+    content = (
+      <SafetySheet
+        kind={s.kind}
+        heard={s.heard}
+        canReroute={canReroute}
+        rerouted={route.using === 'alt'}
+        onReroute={() => { acceptDetour(); }}
+        onClose={closeSheet}
+      />
+    );
   } else if (s?.type === 'chooser') {
     content = (
       <ReportChooser

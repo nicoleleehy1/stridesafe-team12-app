@@ -18,7 +18,7 @@ export function GmSearchPill({ onSearch, onMic, onAsk, onProfile, name, placehol
   return (
     <div className="gm-pill" role="search">
       <button className="gm-pill-main" onClick={onSearch} aria-label="Search">
-        <PinLogo size={32} />
+        <PinLogo size={40} />
         <span className="gm-pill-q">{placeholder}</span>
       </button>
       <button className="gm-pill-mic" onClick={onMic} aria-label="Search by voice"><GI n="mic" size={26} /></button>

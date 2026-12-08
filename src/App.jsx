@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './components/MapView.jsx';
-import { BottomNav, RoundButtons, SearchPill, SideRail, TurnCard } from './components/Chrome.jsx';
+import { BottomNav, SearchPill, SideRail, TurnCard } from './components/Chrome.jsx';
 import {
   AlertsSheet, AnalyzingSheet, ArrivedSheet, ConfirmSheet, DetourSheet, ListenPermissionSheet, ListeningSheet, MicOffSheet, NoticeSheet,
   PostedSheet, ReportChooser, ReviewSheet, SafetySheet, SoundReportSheet, UsualWalkSheet, WalkingCard, LOW_CONFIDENCE,
@@ -907,12 +907,15 @@ export default function App() {
       {onMapScreen && walk.active && <TurnCard maneuver={maneuver} />}
       {onMapScreen && (walk.active || arrived || pendingStart || tripPlan) && <SideRail panel={s?.type === 'alerts' ? 'alerts' : panel} onPanel={onRail} alertCount={onRoute.length} low={walk.active} />}
       {onMapScreen && (walk.active || arrived || pendingStart || tripPlan) && (
-        <RoundButtons
-          low={walk.active}
+        <MapFabs
+          route
+          located
           listening={listening}
-          onSettings={() => setSheet({ type: 'settings' })}
           onListen={openSound}
-          onRecenter={() => setRecenterKey((k) => k + 1)}
+          onSettings={() => setSheet({ type: 'settings' })}
+          onLocate={() => setRecenterKey((k) => k + 1)}
+          onAlerts={() => setShowReports((v) => !v)}
+          alertsOn={showReports}
         />
       )}
       {rideVehicles && !gmMode && (

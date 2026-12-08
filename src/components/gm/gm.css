@@ -451,6 +451,10 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .gm-fab { position: relative; transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .22s, box-shadow .2s; transition-delay: calc(var(--d, 0) * 18ms); }
 .gm-fabs.stacked .gm-fab { transform: translateY(calc(var(--d) * (64px - 7px))) scale(calc(1 - var(--d) * .06)); pointer-events: none; z-index: calc(10 - var(--d)); }
 .gm-fabs.stacked .gm-fab[style*='--d: 0'] { pointer-events: auto; transform: none; }
-.gm-fabs.stacked .gm-fab[style*='--d: 3'] { opacity: 0; }
+.gm-fabs.stacked .gm-fab[data-hide] { opacity: 0; }
+.gm-fab.live { background: var(--gm-amber) !important; color: var(--gm-amber-ink) !important; }
+.gm-fab.live svg { color: var(--gm-amber-ink); }
+.gm-fab .live-dot { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 2px solid var(--gm-amber); }
+.gm-fabs.route { z-index: 7; transition: bottom .2s; }
 .gm-fabs.open .gm-fab { transform: none; opacity: 1; }
 .gm-fabs.stacked { cursor: pointer; }

@@ -310,7 +310,7 @@ textarea.field { resize: vertical; }
    panel: full width, map stays live (compare, draw), drag down to shrink. */
 .sheet-layer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 9; display: flex; flex-direction: column; pointer-events: none; }
 .sheet-layer > * { pointer-events: auto; }
-.sheet-layer.dock { z-index: 6; left: 16px; right: 16px; bottom: calc(var(--nav-h) + var(--safe-bottom)); }
+.sheet-layer.dock { z-index: 6; left: 0; right: 0; bottom: calc(var(--nav-h) + var(--safe-bottom)); }
 .sheet-layer.dock.no-nav { bottom: calc(10px + var(--safe-bottom)); }
 .sheet-layer.panel { z-index: 6; }
 .sheet {
@@ -321,7 +321,7 @@ textarea.field { resize: vertical; }
 }
 @media (min-width: 600px) { .sheet { max-height: calc(min(100dvh - 32px, 872px) - 20px - 64px); } }
 .sheet.dragging { transition: none; }
-.sheet.card { border-radius: var(--r-card); padding-bottom: 0; max-height: 62dvh; }
+.sheet.card { border-radius: var(--r-card) var(--r-card) 0 0; padding-bottom: 0; max-height: 62dvh; }
 .panel .sheet { max-height: 66dvh; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0 } }
 .sheet-grab { padding: 6px var(--pad) 0; cursor: grab; touch-action: none; user-select: none; flex: none; }

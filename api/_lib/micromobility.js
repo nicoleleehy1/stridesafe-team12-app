@@ -17,7 +17,7 @@ export const OPERATORS = [
     app: 'https://www.spin.app/',
   },
   {
-    id: 'baywheels', name: 'Bay Wheels',
+    id: 'baywheels', name: 'Lyft Bike',
     vehicles: 'https://gbfs.lyftbikes.com/gbfs/2.3/en/free_bike_status.json',
     types: 'https://gbfs.lyftbikes.com/gbfs/2.3/en/vehicle_types.json',
     app: 'https://www.lyft.com/bikes/bay-wheels',
@@ -50,7 +50,7 @@ export function nearbyVehicles(operator, data, types, at, { withinM = 400, limit
     if (range != null && range < minRangeM) continue;
     const d = haversine(at, coord);
     if (d > withinM) continue;
-    // Some feeds (Bay Wheels) give a link that opens the operator's app at the scanner.
+    // Some feeds (Lyft Bike) give a link that opens the operator's app at the scanner.
     const uri = b.rental_uris?.ios || b.rental_uris?.android || b.rental_uris?.web;
     const unlock = typeof uri === 'string' && uri.startsWith('https://') ? uri : null;
     out.push({ id: `${operator.id}-${b.bike_id}`, operator: operator.id, kind: t.kind, coord, distanceM: Math.round(d), rangeM: range, unlock });

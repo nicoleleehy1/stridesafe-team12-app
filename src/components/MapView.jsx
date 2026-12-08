@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { OPERATOR_LOGOS } from './OperatorLogo.jsx';
 import * as maplibregl from 'maplibre-gl';
 // MapLibre 6 finds its worker relative to its own file, which breaks once
 // Vite bundles it, so point it at the emitted worker asset explicitly.
@@ -420,7 +421,10 @@ export default function MapView({
       }
       const node = m.getElement();
       const open = rideOpenRef.current === v.id;
-      node.innerHTML = `${rideLabel(v)}<span class="ride-dot">${RIDE_SVG[v.kind] || RIDE_SVG.ebike}</span>`;
+      const logo = OPERATOR_LOGOS[v.operator];
+      node.innerHTML = `${rideLabel(v)}` + (logo
+        ? `<span class="ride-dot logo"><img src="${logo}" alt="" height="14" /></span>`
+        : `<span class="ride-dot">${RIDE_SVG[v.kind] || RIDE_SVG.ebike}</span>`);
       node.querySelector('.ride-label').toggleAttribute('hidden', !open);
       node.classList.toggle('selected', open);
       node.setAttribute('aria-label', `${v.operatorName} ${v.kind === 'scooter' ? 'scooter' : 'e-bike'}, ${fmtDistance(v.distanceM)} away`);

@@ -293,7 +293,7 @@ div.gm-reply { font-size: 16px; line-height: 1.45; display: flex; flex-direction
 .gm-trend .gm-sub, .gm-sight .gm-sub, .gm-news .gm-sub, .gm-trend .gm-meta, .gm-sight .gm-meta, .gm-trend .gm-open, .gm-about { color: #5f6368; }
 .gm-trend .gm-meta b, .gm-sight .gm-meta b { color: #1f1f1f; }
 
-/* ---------- Adaptive Map flavour: sodium amber, warm ink, Inter, night navy ---------- */
+/* ---------- StrideSafe flavour: sodium amber, warm ink, Inter, night navy ---------- */
 .app {
   --gm-font: 'Inter', system-ui, sans-serif;
   --gm-amber: #ffb21a; --gm-amber-press: #f0a300; --gm-amber-ink: #15120b; --gm-amber-soft: #fff3d6;

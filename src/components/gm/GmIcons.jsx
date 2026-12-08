@@ -64,13 +64,16 @@ export function AskIcon({ size = 24, color = 'currentColor' }) {
   );
 }
 
-// Our own app mark for the search pill: a teal pin with a path dot.
+// The StrideSafe mark: amber walker on navy.
 export function PinLogo({ size = 34 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden>
-      <path d="M24 4c-7.7 0-14 6.1-14 13.7 0 3.1 1.1 6 2.9 8.4L24 44l11.1-17.9c1.8-2.4 2.9-5.3 2.9-8.4C38 10.1 31.7 4 24 4z" fill="#0b6e84" />
-      <path d="M24 4c7.7 0 14 6.1 14 13.7 0 3.1-1.1 6-2.9 8.4L24 44z" fill="#0a5a6d" />
-      <circle cx="24" cy="17.8" r="5.6" fill="#fff" />
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
+      <rect width="64" height="64" rx="16" fill="#19212c" />
+      <circle cx="35" cy="13" r="5" fill="#f3ae3d" />
+      <g fill="none" stroke="#f3ae3d" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M33 24L31 38" strokeWidth="8" /><path d="M32 25L25 36" strokeWidth="5" /><path d="M33 26L40 34" strokeWidth="5" />
+        <path d="M31 38L38 47" strokeWidth="5.5" /><path d="M38 47L39 56" strokeWidth="5.5" /><path d="M30 39L26 56" strokeWidth="5.5" />
+      </g>
     </svg>
   );
 }

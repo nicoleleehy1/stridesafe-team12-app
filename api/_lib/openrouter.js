@@ -32,7 +32,7 @@ export async function callModel({ model, messages, timeoutMs = 20000, temperatur
       headers: {
         Authorization: `Bearer ${key}`,
         'Content-Type': 'application/json',
-        'X-Title': 'Adaptive Map CS160',
+        'X-Title': 'StrideSafe CS160',
       },
       body: JSON.stringify({
         model,

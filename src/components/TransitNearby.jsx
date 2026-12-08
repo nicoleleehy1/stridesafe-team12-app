@@ -1,6 +1,7 @@
 // "Rides near you": the nearest BART station and Muni stops with live
 // departures from 511, then shared scooters and e-bikes from the operators'
 // public feeds. Used in the brief.
+import { OperatorLogo, OPERATOR_LOGOS } from './OperatorLogo.jsx';
 import { fmtDistance } from '../lib/format.js';
 import { BART_COLORS, minutesLabel, useScooters, useTransit } from '../lib/useTransit.js';
 import { useShowRidesOnMap } from '../lib/rides.js';
@@ -36,7 +37,7 @@ function Scooters({ coord }) {
               .join(', ');
             return (
               <li key={o.id}>
-                <span className="line-badge muni op">{o.name}</span>
+                {OPERATOR_LOGOS[o.id] ? <OperatorLogo id={o.id} name={o.name} height={20} /> : <span className="line-badge muni op">{o.name}</span>}
                 <span className="transit-toward">{kinds}, nearest {fmtDistance(n.distanceM)}</span>
                 <a className="transit-open" href={o.app} target="_blank" rel="noreferrer" aria-label={`Open ${o.name}`}><IconExternal width={16} height={16} /></a>
               </li>

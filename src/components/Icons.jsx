@@ -1,4 +1,4 @@
-// Stroke icons matching the Adaptive Map icon sheet (24 × 24, 1.8 stroke).
+// Stroke icons matching the StrideSafe icon sheet (24 × 24, 1.8 stroke).
 import { GROUP_ICON_SVG } from '../data/groupIcons.js';
 const base = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 

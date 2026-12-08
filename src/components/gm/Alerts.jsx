@@ -7,6 +7,7 @@ import { BART_COLORS, minutesLabel } from '../../lib/useTransit.js';
 import { groupOf } from '../../data/categories.js';
 import { GroupIcon, IconBus, IconExternal, IconScooter, IconTrain } from '../Icons.jsx';
 import { GI } from './GmIcons.jsx';
+import { OperatorLogo, OPERATOR_LOGOS } from '../OperatorLogo.jsx';
 import bartLogo from '../../assets/transit/bart.png';
 import muniLogo from '../../assets/transit/muni.png';
 
@@ -86,7 +87,7 @@ export function RideCards({ stops = [], scooters, status, onScooters }) {
         const kinds = Object.entries(o.kinds || {}).map(([k, c]) => `${c} ${k === 'scooter' ? (c === 1 ? 'scooter' : 'scooters') : (c === 1 ? 'e-bike' : 'e-bikes')}`).join(', ');
         return (
           <article key={o.id} className="gm-ride">
-            <span className="gm-ride-ico"><IconScooter width={26} height={26} /></span>
+            {OPERATOR_LOGOS[o.id] ? <OperatorLogo id={o.id} name={o.name} height={30} className="gm-logo" /> : <span className="gm-ride-ico"><IconScooter width={26} height={26} /></span>}
             <small>Scooters and e-bikes</small>
             <h3>{o.name}</h3>
             <p className="gm-sub">{kinds}</p>

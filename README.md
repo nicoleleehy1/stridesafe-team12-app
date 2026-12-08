@@ -1,8 +1,8 @@
-# Adaptive Map
+# StrideSafe
 
 Safety-aware walking navigation for people who walk home after a night shift. CS 160 Fall 2026, team 12.
 
-Adaptive Map takes in community reports and AI analysis of the street around you, then changes your walking route when conditions change. It always explains why, and you always make the final call.
+StrideSafe takes in community reports and AI analysis of the street around you, then changes your walking route when conditions change. It always explains why, and you always make the final call.
 
 ## Core features
 

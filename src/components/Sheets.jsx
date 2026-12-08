@@ -328,7 +328,7 @@ function ReportSource({ report }) {
   return (
     <div className="source-row">
       <span className="grow">
-        Source: {report.seeded ? 'demo data' : 'walkers using Adaptive Map'}
+        Source: {report.seeded ? 'demo data' : 'walkers using StrideSafe'}
         <span className="muted">{report.mine ? 'You posted this' : 'Reported in the app'}</span>
       </span>
     </div>

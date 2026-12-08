@@ -1,4 +1,4 @@
-// Scooters and e-bikes near a point from Lime, Spin and Bay Wheels, with
+// Scooters and e-bikes near a point from Lime, Spin and Lyft Bike, with
 // each one's location for pins on the map. Veo has no public San Francisco feed.
 // GET /api/scooters?lng=-122.41&lat=37.78
 // Not a model call: no cost. Feeds are cached for a minute.

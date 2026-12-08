@@ -1,4 +1,4 @@
--- Adaptive Map: shared walker reports.
+-- StrideSafe: shared walker reports.
 -- Paste this whole file into Supabase > SQL Editor > New query, then Run.
 -- It is safe to run again: every statement checks before creating.
 --

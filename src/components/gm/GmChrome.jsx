@@ -22,8 +22,7 @@ export function GmSearchPill({ onSearch, onMic, onAsk, onProfile, name, placehol
         <span className="gm-pill-q">{placeholder}</span>
       </button>
       <button className="gm-pill-mic" onClick={onMic} aria-label="Search by voice"><GI n="mic" size={26} /></button>
-      <button className="gm-pill-ask" onClick={onAsk} aria-label="Ask Maps"><AskIcon size={22} /><b>Ask</b></button>
-      <button className="gm-pill-avatar" onClick={onProfile} aria-label="Your profile"><Avatar name={name} /></button>
+      <button className="gm-pill-avatar gm-pill-askbtn" onClick={onAsk} aria-label="Ask Maps"><AskIcon size={26} /></button>
     </div>
   );
 }

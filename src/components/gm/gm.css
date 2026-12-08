@@ -458,3 +458,6 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .gm-fabs.route { z-index: 7; transition: bottom .2s; }
 .gm-fabs.open .gm-fab { transform: none; opacity: 1; }
 .gm-fabs.stacked { cursor: pointer; }
+
+.gm-pill-askbtn { color: var(--gm-ink) !important; border-radius: 50%; }
+.gm-pill-askbtn svg { color: var(--gm-ink); }

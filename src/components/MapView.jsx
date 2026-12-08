@@ -213,7 +213,7 @@ export default function MapView({
     markersRef.current.fixed = [
       new maplibregl.Marker({ element: el('pin-start', '<span class="head"></span><span class="stick"></span>'), anchor: 'bottom' })
         .setLngLat(start.coord).addTo(map),
-      new maplibregl.Marker({ element: el('pin-end') }).setLngLat(end.coord).addTo(map),
+      new maplibregl.Marker({ element: el('pin-end', '<svg viewBox="0 0 24 34" width="30" height="42"><path d="M12 1C5.9 1 1 5.9 1 11.9 1 20 12 33 12 33s11-13 11-21.1C23 5.9 18.1 1 12 1z" fill="#f3ae3d" stroke="#19212c" stroke-width="2"/><circle cx="12" cy="11.8" r="4.3" fill="#19212c"/></svg>'), anchor: 'bottom' }).setLngLat(end.coord).addTo(map),
     ];
     if (import.meta.env.DEV) window.__amMap = map;
     return () => {
@@ -232,7 +232,8 @@ export default function MapView({
   useEffect(() => {
     const [startPin, endPin] = markersRef.current.fixed;
     startPin?.setLngLat(start.coord);
-    if (startPin) startPin.getElement().style.visibility = start.hidden ? 'hidden' : 'visible';
+    // No static start marker: the live user dot shows where the walker is.
+    if (startPin) startPin.getElement().style.display = 'none';
     if (endPin) {
       endPin.setLngLat(end.coord);
       endPin.getElement().style.visibility = end.hidden ? 'hidden' : 'visible';

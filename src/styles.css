@@ -272,7 +272,8 @@ textarea.field { resize: vertical; }
 .pin-start { width: 22px; height: 34px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .pin-start .head { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 2.5px solid var(--ink); }
 .pin-start .stick { width: 3px; height: 12px; background: var(--ink-2); }
-.pin-end { width: 22px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--ink); pointer-events: none; }
+.pin-end { width: 30px; height: 42px; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+.pin-end svg { display: block; }
 .pin-label { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; font: 500 11px/1 var(--font); padding: 6px 8px; border-radius: 7px; background: var(--pin); color: var(--pin-ink); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
 .report-pin { cursor: pointer; }
 /* borderless discs with a soft lift: yellow for walker reports, white for city data */

@@ -559,7 +559,9 @@ export default function MapView({
         const node = el('poi-pin');
         node.setAttribute('role', 'button');
         node.addEventListener('click', (e) => { e.stopPropagation(); onPoiRef.current?.(p.id); });
-        m = new maplibregl.Marker({ element: node, anchor: 'bottom' }).setLngLat(p.coord).addTo(map);
+        // Labels are absolutely positioned, so the 34px badge alone is the marker:
+        // stops sit centered on their real coordinate, rated places point from the bottom.
+        m = new maplibregl.Marker({ element: node, anchor: p.rating != null ? 'bottom' : 'center' }).setLngLat(p.coord).addTo(map);
         existing.set(p.id, m);
       } else m.setLngLat(p.coord);
       const node = m.getElement();

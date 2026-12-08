@@ -942,6 +942,8 @@ export default function App() {
             onLayers={() => setLayersOpen((o) => !o)}
             onLocate={() => { setRecenterKey((k) => k + 1); }}
             onSettings={() => setSheet({ type: 'settings' })}
+            onAlerts={() => setShowReports((v) => !v)}
+            alertsOn={showReports}
           />
           {layersOpen && (
             <LayersCard

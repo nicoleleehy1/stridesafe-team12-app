@@ -40,9 +40,10 @@ export function GmChips({ chips, active, onPick }) {
   );
 }
 
-export function MapFabs({ onLayers, onLocate, onSettings, located }) {
+export function MapFabs({ onLayers, onLocate, onSettings, located, onAlerts, alertsOn = true }) {
   return (
     <div className="gm-fabs">
+      {onAlerts && <button className="gm-fab" onClick={onAlerts} aria-label={alertsOn ? 'Hide alerts on the map' : 'Show alerts on the map'} aria-pressed={alertsOn} data-on={alertsOn ? '1' : '0'}><GI n="warn" size={26} /></button>}
       <button className="gm-fab" onClick={onLayers} aria-label="Map layers"><GI n="layers" size={26} /></button>
       <button className="gm-fab" onClick={onLocate} aria-label="Recenter map" data-on={located ? '1' : '0'}><IconLocate width={28} height={28} strokeWidth={2.2} /></button>
       {onSettings && <button className="gm-fab" onClick={onSettings} aria-label="Settings"><IconGear width={26} height={26} strokeWidth={2} /></button>}

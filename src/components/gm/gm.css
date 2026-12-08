@@ -459,5 +459,5 @@ button:active.gm-btn-primary, .gm-fab.primary:active { background: var(--gm-ambe
 .gm-fabs.open .gm-fab { transform: none; opacity: 1; }
 .gm-fabs.stacked { cursor: pointer; }
 
-.gm-pill-askbtn { width: 44px; height: 44px; background: #000 !important; color: #fff !important; border-radius: 50%; }
-.gm-pill-askbtn svg { color: #fff; }
+.gm-pill-askbtn { width: 44px; height: 44px; background: #f3ae3d !important; color: #19212c !important; border-radius: 50%; }
+.gm-pill-askbtn svg { color: #19212c; }

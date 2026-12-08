@@ -68,11 +68,13 @@ export function AskIcon({ size = 24, color = 'currentColor' }) {
 export function PinLogo({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <circle cx="32" cy="32" r="32" fill="#f3ae3d" />
-      <circle cx="35" cy="13" r="5" fill="#19212c" />
-      <g fill="none" stroke="#19212c" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M33 24L31 38" strokeWidth="8" /><path d="M32 25L25 36" strokeWidth="5" /><path d="M33 26L40 34" strokeWidth="5" />
-        <path d="M31 38L38 47" strokeWidth="5.5" /><path d="M38 47L39 56" strokeWidth="5.5" /><path d="M30 39L26 56" strokeWidth="5.5" />
+      <circle cx="32" cy="32" r="32" fill="#000" />
+      <g transform="translate(32 33) scale(.78) translate(-32 -34)">
+        <circle cx="35" cy="13" r="5" fill="#f3ae3d" />
+        <g fill="none" stroke="#f3ae3d" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M33 24L31 38" strokeWidth="8" /><path d="M32 25L25 36" strokeWidth="5" /><path d="M33 26L40 34" strokeWidth="5" />
+          <path d="M31 38L38 47" strokeWidth="5.5" /><path d="M38 47L39 56" strokeWidth="5.5" /><path d="M30 39L26 56" strokeWidth="5.5" />
+        </g>
       </g>
     </svg>
   );

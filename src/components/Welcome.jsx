@@ -5,6 +5,7 @@ import { useState } from 'react';
 import bridgeDay from '../assets/welcome/bridge-day.svg';
 import bridgeNight from '../assets/welcome/bridge-night.svg';
 import wordmark from '../assets/stridesafe-wordmark.png';
+import wordmarkNavy from '../assets/stridesafe-wordmark-navy.png';
 import lamp from '../assets/welcome/lamp.svg';
 import sun from '../assets/welcome/sun.svg';
 import { Btn } from './Chrome.jsx';
@@ -37,7 +38,7 @@ export function Welcome({ dark, onFind, onSkip }) {
         )}
       </div>
       <form className="welcome-inner" onSubmit={(e) => { e.preventDefault(); onFind(q.trim()); }}>
-        <img className="welcome-logo" src={wordmark} alt="StrideSafe" />
+        <img className="welcome-logo" src={dark ? wordmark : wordmarkNavy} alt="StrideSafe" />
         <p className="welcome-city">{clock} PST, San Francisco</p>
         <p className="welcome-greet">{greeting(now)}</p>
         <h1>{dark ? 'Where would you like to go?' : 'Where are we off to today?'}</h1>

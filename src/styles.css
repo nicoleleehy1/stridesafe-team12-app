@@ -443,8 +443,7 @@ textarea.field { resize: vertical; }
 .welcome-sun { position: absolute; top: 17.6%; left: 59%; width: 27.2%; }
 .welcome-lamp { position: absolute; top: 27.3%; left: .3%; width: 97.4%; }
 .welcome-inner { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(64px + var(--safe-top)) 28px calc(28px + var(--safe-bottom)); }
-.welcome-logo { width: 210px; height: auto; margin-bottom: 18px; align-self: flex-start; }
-.app[data-theme='light'] .welcome-logo { box-sizing: content-box; padding: 14px 18px; border-radius: 16px; background: #19212c; width: 190px; }
+.welcome-logo { width: 120px; height: auto; margin-bottom: 8px; align-self: flex-start; }
 .welcome-city { font: 500 12px/1.3 var(--font); letter-spacing: .2px; text-transform: uppercase; color: var(--ink-2); }
 .app[data-theme='dark'] .welcome-city { color: #9aa6b5; }
 .welcome-greet { margin-top: auto; font: 400 16px/1.4 var(--font); color: var(--ink-2); }

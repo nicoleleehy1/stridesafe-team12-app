@@ -1,0 +1,5 @@
+<!doctype html><body><script>
+(async()=>{let o=[];
+try{const r=await fetch('A.jpg');const b=await r.blob();o.push('fetch ok '+b.size)}catch(e){o.push('fetch err '+e)}
+document.body.innerText=o.join(' | ');document.title=o.join(' | ');})();
+</script></body>
